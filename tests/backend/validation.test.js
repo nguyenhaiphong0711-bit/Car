@@ -62,3 +62,26 @@ test("CSV escapes quotes and formula prefixes while retaining numeric values", (
   assert.ok(result.includes('"\'=HYPERLINK(""url"")"'));
   assert.ok(result.includes('"-2"'));
 });
+
+test("Joi actuator controls accept only firmware-supported values", () => {
+  for (const body of [
+    { gate: "OPEN" },
+    { gate: "CLOSED" },
+    { buzzer: "ON" },
+    { buzzer: "OFF" },
+    ...[0, 25, 50, 75, 100].map((fanLevel) => ({ fanLevel })),
+  ])
+    assert.equal(
+      commandSchema.validate(body, { convert: false }).error,
+      undefined,
+    );
+  for (const body of [
+    { fanLevel: 37 },
+    { fanLevel: "25" },
+    { gate: "OPEN", action: "arm" },
+    { gate: "BROKEN" },
+    { buzzer: "TOGGLE" },
+    { fanLevel: 100, role: "admin" },
+  ])
+    assert.ok(commandSchema.validate(body, { convert: false }).error);
+});

@@ -46,6 +46,9 @@ export const profileSchema = Joi.object({
     .required(),
 });
 export const commandSchema = Joi.alternatives().try(
+  Joi.object({ gate: Joi.string().valid("OPEN", "CLOSED").required() }),
+  Joi.object({ fanLevel: Joi.number().valid(0, 25, 50, 75, 100).required() }),
+  Joi.object({ buzzer: Joi.string().valid("ON", "OFF").required() }),
   Joi.object({
     action: Joi.string().valid("emergency", "reset", "arm").required(),
   }),

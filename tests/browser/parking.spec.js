@@ -92,7 +92,7 @@ test("dashboard displays four slots without inventing device data", async ({
 }) => {
   await setup(page);
   await page.goto("/");
-  await expect(page.locator("article")).toHaveCount(4);
+  await expect(page.locator("#bays-grid .bay-card")).toHaveCount(4);
   await expect(
     page.getByText("Chưa có kết nối thiết bị trực tuyến"),
   ).toBeVisible();
@@ -110,9 +110,8 @@ test("guest is redirected to login before parking actions", async ({
 test("driver can reserve and cancel a slot", async ({ page }) => {
   const fixture = await setup(page);
   await login(page);
-  const slot = page
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: "A01", exact: true }) });
+  const slot = page.locator("#bay-detail-panel");
+  await page.getByRole("option", { name: /^Ô A01/ }).click();
   await slot.getByRole("button", { name: "Đặt chỗ", exact: true }).click();
   await expect(slot.getByText("Bạn đã đặt chỗ")).toBeVisible();
   expect(fixture.requests[0].requestId).toMatch(/^[0-9a-f-]{36}$/);
@@ -125,9 +124,8 @@ test("retry preserves request id after network failure", async ({ page }) => {
   const fixture = await setup(page);
   fixture.failNextReservation();
   await login(page);
-  const slot = page
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: "A01", exact: true }) });
+  const slot = page.locator("#bay-detail-panel");
+  await page.getByRole("option", { name: /^Ô A01/ }).click();
   await slot.getByRole("button", { name: "Đặt chỗ", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Kết nối bị gián đoạn");
   await slot.getByRole("button", { name: "Đặt chỗ", exact: true }).click();
@@ -181,9 +179,9 @@ test("React and Express are served by the same application", async ({
   expect((await response.json()).ok).toBe(true);
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Giám sát bãi đỗ" }),
+    page.getByRole("heading", { name: "Bãi đỗ", exact: true }),
   ).toBeVisible();
-  await expect(page.locator("article")).toHaveCount(4);
+  await expect(page.locator("#bays-grid .bay-card")).toHaveCount(4);
   expect(new URL(page.url()).port).toBe("3001");
 });
 
@@ -268,7 +266,7 @@ test("administrator can filter history and download CSV", async ({ page }) => {
     });
   });
   await login(page);
-  await page.getByRole("link", { name: "Cảnh báo", exact: true }).click();
+  await page.getByRole("link", { name: "An toàn", exact: true }).click();
   await page.getByLabel("Từ khóa", { exact: true }).fill("(gas)");
   await page
     .getByRole("combobox", { name: "Ô đỗ", exact: true })
@@ -308,13 +306,17 @@ test("alerts can be marked read and map renders the four bays", async ({
     return route.fulfill({ json: { ok: true } });
   });
   await login(page);
-  await page.getByRole("link", { name: "Thông báo", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Thông báo sự cố", exact: true })
+    .click();
   await page.getByRole("button", { name: "Đánh dấu đã đọc" }).click();
   await expect(
     page.getByRole("button", { name: "Đánh dấu đã đọc" }),
   ).toHaveCount(0);
-  await page.getByRole("link", { name: "Sơ đồ ô đỗ" }).click();
-  await expect(page.getByRole("img", { name: "Sơ đồ bốn ô đỗ" })).toBeVisible();
+  await page.getByRole("link", { name: "Bãi đỗ", exact: true }).first().click();
+  await expect(
+    page.getByRole("listbox", { name: "4 ô đỗ song song A01 đến A04" }),
+  ).toBeVisible();
 });
 
 test("administrator can change a user role", async ({ page }) => {
@@ -421,7 +423,7 @@ test("HttpOnly refresh cookie restores login after reloading a protected page", 
   );
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Bãi đỗ của bạn", exact: true }),
+    page.getByRole("heading", { name: "Bãi đỗ", exact: true }),
   ).toBeVisible();
   await expect(page).toHaveURL("/parking");
   expect(refreshes).toBe(1);
@@ -498,7 +500,7 @@ test("temporary session restoration errors can be retried without losing the pag
   available = true;
   await page.getByRole("button", { name: "Thử lại kết nối" }).click();
   await expect(
-    page.getByRole("heading", { name: "Bãi đỗ của bạn", exact: true }),
+    page.getByRole("heading", { name: "Bãi đỗ", exact: true }),
   ).toBeVisible();
 });
 test("the user can revoke their current session from the profile", async ({
@@ -569,4 +571,118 @@ test("refresh never retries an old account request under another account", async
   expect(result.status).toBe(401);
   expect(result.session).toBe(null);
   expect(profileRequests).toBe(1);
+});
+
+test("original dark layout, horizontal navigation and theme survive reload", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto("/");
+  await expect(page.locator(".topbar .nav-tabs")).toBeVisible();
+  await expect(page.locator(".bays-parallel .bay-card")).toHaveCount(4);
+  expect(
+    await page
+      .locator("body")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).toBe("rgb(0, 0, 0)");
+  await page
+    .getByRole("button", { name: "Chuyển giao diện Sáng / Tối" })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page
+    .getByRole("link", { name: "Giới thiệu", exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Quy trình Đỗ & Sạc An toàn 3 Bước" }),
+  ).toBeVisible();
+});
+test("original mobile carousel selects the fourth bay without overflowing", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("tab", { name: "4", exact: true }).click();
+  await expect(page.locator("#sel-title")).toHaveText("Ô A04");
+  await expect(page.getByRole("option", { name: /^Ô A04/ })).toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
+  await expect(page.locator("#mobile-drawer")).toHaveAttribute(
+    "aria-hidden",
+    "false",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#mobile-drawer")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+});
+test("original actuator controls send the exact firmware protocol", async ({
+  page,
+}) => {
+  await setup(page, "admin");
+  let body;
+  await page.route("**/api/state", (r) =>
+    r.fulfill({
+      json: {
+        online: true,
+        payload: {
+          slots: [],
+          actuators: {
+            gate: "CLOSED",
+            relay: "OFF",
+            fanLevel: 25,
+            buzzer: "OFF",
+          },
+        },
+      },
+    }),
+  );
+  await page.route("**/api/control", (r) => {
+    body = r.request().postDataJSON();
+    return r.fulfill({
+      json: { message: "Đã gửi lệnh", commandId: "test-command" },
+    });
+  });
+  await login(page);
+  await page
+    .getByRole("link", { name: "Điều khiển", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Mở barie", exact: true }).click();
+  await expect.poll(() => body).toEqual({ gate: "OPEN" });
+  await page.getByRole("button", { name: "75%", exact: true }).click();
+  await expect.poll(() => body).toEqual({ fanLevel: 75 });
+  await page.getByRole("button", { name: "Bật còi", exact: true }).click();
+  await expect.poll(() => body).toEqual({ buzzer: "ON" });
+});
+test("simulation stays local and never sends a physical command", async ({
+  page,
+}) => {
+  await setup(page, "admin");
+  let commands = 0;
+  await page.route("**/api/control", (r) => {
+    commands++;
+    return r.fulfill({ json: {} });
+  });
+  await login(page);
+  await page
+    .getByRole("link", { name: "Mô phỏng", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Ô 2", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ô 2", exact: true })).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("button", { name: "Đỗ đúng", exact: true }).click();
+  await page.getByRole("button", { name: "Cắm dây sạc", exact: true }).click();
+  await page.getByRole("button", { name: "Nguy cơ cháy", exact: true }).click();
+  await expect(page.locator("#sim-io-prio")).toHaveText("P0");
+  await expect(page.locator("#sim-pccc-banner")).toBeVisible();
+  expect(commands).toBe(0);
 });

@@ -1,3 +1,4 @@
+import AuthFrame from "../components/AuthFrame";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, setSession } from "../services/api";
@@ -26,8 +27,7 @@ export default function Signup() {
     }
   }
   return (
-    <>
-      <h1>Tạo tài khoản</h1>
+    <AuthFrame title="Tạo tài khoản" signup>
       <form className="panel" onSubmit={submit}>
         <label>
           Họ và tên
@@ -66,6 +66,6 @@ export default function Signup() {
         <p role="status">{message}</p>
         <Link to="/login">Đã có tài khoản? Đăng nhập</Link>
       </form>
-    </>
+    </AuthFrame>
   );
 }

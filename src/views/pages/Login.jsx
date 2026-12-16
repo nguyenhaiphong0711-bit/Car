@@ -1,3 +1,4 @@
+import AuthFrame from "../components/AuthFrame";
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, setSession } from "../services/api";
@@ -25,8 +26,7 @@ export default function Login() {
     }
   }
   return (
-    <>
-      <h1>Đăng nhập</h1>
+    <AuthFrame title="Đăng nhập SEPCS">
       <p>Đăng nhập để quản lý ô đỗ và phiên sạc của bạn.</p>
       <form className="panel" onSubmit={submit}>
         <label>
@@ -51,6 +51,6 @@ export default function Login() {
         <Link to="/signup">Tạo tài khoản</Link> ·{" "}
         <Link to="/forgot-password">Quên mật khẩu?</Link>
       </p>
-    </>
+    </AuthFrame>
   );
 }

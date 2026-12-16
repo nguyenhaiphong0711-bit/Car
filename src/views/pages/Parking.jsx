@@ -1,3 +1,4 @@
+import StationParking from "../components/StationParking";
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../services/api";
 import { useSession } from "../hooks/useSession";
@@ -78,100 +79,8 @@ export default function Parking() {
   const device = data?.device;
   return (
     <>
-      <h1>Bãi đỗ của bạn</h1>
-      <p>
-        Đặt chỗ giữ ô trong 5 phút. Yêu cầu sạc chỉ được chấp nhận khi thiết bị
-        trực tuyến và đủ điều kiện.
-      </p>
-      <p className={device?.online ? "good" : "muted"}>
-        {device?.online ? "Thiết bị trực tuyến" : "Thiết bị chưa trực tuyến"}
-      </p>
-      <label>
-        Mức pin mục tiêu để ghi nhận phiên (%)
-        <input
-          type="number"
-          min="1"
-          max="100"
-          value={targetSoc}
-          onChange={(e) => setTargetSoc(e.target.value)}
-        />
-      </label>
-      <p className="muted">
-        Model hiện chưa đo SOC thực tế. Mức pin mục tiêu chỉ lưu trong hồ sơ,
-        chưa tự ngắt sạc theo phần trăm pin.
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-      <section className="cards">
-        {data?.slots.map((slot) => {
-          const physical = device?.payload?.slots.find((s) => s.id === slot.id);
-          const unavailable = slot.hasSession || slot.reserved;
-          const disabled = busy !== null;
-          return (
-            <article key={slot.id}>
-              <h2>{slot.id}</h2>
-              <p>Thiết bị ghi nhận · {physical?.status || "Chưa có dữ liệu"}</p>
-              <p>
-                {slot.sessionByMe
-                  ? "Bạn đang giữ phiên"
-                  : slot.hasSession
-                    ? "Đang có phiên"
-                    : slot.reservedByMe
-                      ? "Bạn đã đặt chỗ"
-                      : slot.reserved
-                        ? "Đã có người đặt"
-                        : "Có thể đăng ký"}
-              </p>
-              {slot.reservedUntil && (
-                <p>
-                  Hạn giữ chỗ{" "}
-                  {new Date(slot.reservedUntil).toLocaleTimeString("vi-VN")}
-                </p>
-              )}
-              {!unavailable && (
-                <button
-                  disabled={disabled || !device?.online}
-                  onClick={() => act("reserve", slot.id)}
-                >
-                  Đặt chỗ
-                </button>
-              )}
-              {slot.reservedByMe && (
-                <button
-                  disabled={disabled}
-                  onClick={() => act("cancel-reservation", slot.id)}
-                >
-                  Hủy đặt chỗ
-                </button>
-              )}
-              {!slot.hasSession && (!slot.reserved || slot.reservedByMe) && (
-                <button
-                  disabled={disabled || !device?.online}
-                  onClick={() => act("start-session", slot.id)}
-                >
-                  Bắt đầu phiên và yêu cầu sạc
-                </button>
-              )}
-              {slot.sessionByMe && (
-                <>
-                  <button
-                    disabled={disabled || !device?.online}
-                    onClick={() => act("stop-charge", slot.id)}
-                  >
-                    Yêu cầu dừng sạc
-                  </button>
-                  <button
-                    disabled={disabled || !device?.online}
-                    onClick={() => act("finish-session", slot.id)}
-                  >
-                    Kết thúc sau khi xe rời ô
-                  </button>
-                </>
-              )}
-            </article>
-          );
-        })}
-      </section>
+      <StationParking device={device} data={data} act={act} busy={busy} targetSoc={targetSoc} setTargetSoc={setTargetSoc} error={error} notice={notice}/>
+      <div className="wrap mvc-content">
       <h2>Lệnh của bạn</h2>
       <div className="panel table">
         <table>
@@ -221,6 +130,7 @@ export default function Parking() {
             ))}
           </tbody>
         </table>
+      </div>
       </div>
     </>
   );
