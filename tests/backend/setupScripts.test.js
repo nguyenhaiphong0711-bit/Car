@@ -6,12 +6,11 @@ import {
   copyFile,
   writeFile,
   readFile,
-  symlink,
+  cp,
   rm,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import dotenv from "dotenv";
 import { databaseFiles } from "../../scripts/database-files.js";
@@ -19,10 +18,11 @@ test("setup generates missing private keys once and preserves existing configura
   const root = await mkdtemp(join(tmpdir(), "sepcs-setup-"));
   try {
     await writeFile(join(root, "package.json"), '{"type":"module"}');
-    await symlink(
-      fileURLToPath(new URL("../../node_modules", import.meta.url)),
-      join(root, "node_modules"),
-      "dir",
+    await mkdir(join(root, "node_modules"), { recursive: true });
+    await cp(
+      new URL("../../node_modules/dotenv", import.meta.url),
+      join(root, "node_modules/dotenv"),
+      { recursive: true, dereference: true },
     );
     for (const file of [
       ...databaseFiles,
