@@ -22,7 +22,7 @@ function check(error) {
   throw Object.assign(
     new Error(
       missing
-        ? "Chưa cài migration bãi đỗ. Xem hướng dẫn trong repository."
+        ? "Database bãi đỗ chưa được cài đầy đủ. Chạy toàn bộ database/INSTALL.sql trong Supabase SQL Editor rồi bấm Thử lại."
         : "Không xử lý được nghiệp vụ bãi đỗ trên Supabase",
     ),
     { status: missing ? 503 : 502 },

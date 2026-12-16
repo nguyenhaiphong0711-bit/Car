@@ -8,23 +8,54 @@ export function useDeviceState() {
     let active = true;
     const accept = (data) => {
       if (active) {
-        setState(data);
+        data = {
+          ...data,
+          online:
+            data.online &&
+            !data.retained &&
+            (!Number.isFinite(data.receivedAt) ||
+              Date.now() - data.receivedAt < 15000),
+        };
+        setState((previous) =>
+          (previous.receivedAt || 0) > (data.receivedAt || 0) ? previous : data,
+        );
         setError("");
       }
     };
-    const load = () =>
-      api("/state")
+    let pending = false;
+    const load = () => {
+      if (pending) return;
+      pending = true;
+      return api("/state")
         .then(accept)
         .catch((e) => {
-          if (active) setError(e.message);
+          if (active) {
+            setError(e.message);
+            setState((value) => ({ ...value, online: false }));
+          }
+        })
+        .finally(() => {
+          pending = false;
         });
+    };
     load();
     const socket = io(base || undefined);
     socket.on("device:state", accept);
     const timer = setInterval(load, 5000);
+    const freshness = setInterval(() => {
+      if (active)
+        setState((value) =>
+          value.online &&
+          Number.isFinite(value.receivedAt) &&
+          Date.now() - value.receivedAt >= 15000
+            ? { ...value, online: false }
+            : value,
+        );
+    }, 1000);
     return () => {
       active = false;
       clearInterval(timer);
+      clearInterval(freshness);
       socket.disconnect();
     };
   }, []);

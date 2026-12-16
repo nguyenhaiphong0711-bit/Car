@@ -13,7 +13,9 @@ export default function ChangePassword() {
       const data = await api("/auth/password", {
         ...Object.fromEntries(new FormData(e.currentTarget)),
       });
-      setSession({ ...current, ...data });
+      const active = getSession();
+      if (!active || active.user?.id !== current?.user?.id) return;
+      setSession({ ...active, ...data });
       navigate("/profile", { replace: true });
     } catch (e) {
       setMessage(e.message);

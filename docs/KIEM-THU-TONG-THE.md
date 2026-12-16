@@ -4,7 +4,7 @@ Chuẩn bị một lần trước khi kiểm tra với dữ liệu và thiết b
 
 1. Cài Node.js 22 trở lên, Yarn 1.22.22 và chạy `yarn install --frozen-lockfile` ở thư mục gốc.
 2. Chạy `yarn auth:keys`, chép các khóa vào `.env` riêng, điền cấu hình Supabase và MQTT hiện có. Node và Python cũng đọc file `cloud_hub/.env.local` cũ nếu bạn giữ lại.
-3. Chạy các migration 001 đến 007 theo thứ tự trong Supabase SQL Editor. Nếu database mới, tạo schema lịch sử và hồ sơ bằng các file SQL trong cloud_hub trước.
+3. Chạy `yarn setup`, rồi chạy toàn bộ `database/INSTALL.sql` trong Supabase SQL Editor. File đã gồm schema gốc và migration 001 đến 007. `yarn doctor` kiểm tra cấu hình cục bộ nhưng không tự áp dụng migration lên database.
 4. Trong Supabase Authentication, đặt Site URL bằng CLIENT_ORIGIN và thêm `CLIENT_ORIGIN/auth/callback` vào Redirect URLs.
 5. Dùng tài khoản admin đã có. Nếu database mới chưa có admin, sau khi đăng ký tài khoản hãy dùng SQL Editor để gán role admin cho đúng hồ sơ của bạn. Ứng dụng không tự cấp admin cho tài khoản đăng ký mới.
 6. Chép model Camera từ gói gốc vào `camera_vision/models` và cấu hình camera theo mô hình đang dùng.

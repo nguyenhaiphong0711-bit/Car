@@ -72,8 +72,6 @@ export function routes(mqtt) {
     authenticate,
     validate(passwordSchema),
     changePassword,
-    sessions,
-    revokeSession,
   );
   r.post("/auth/logout", authenticate, validate(refreshSchema), logout);
   r.get("/auth/sessions", authenticate, sessions);

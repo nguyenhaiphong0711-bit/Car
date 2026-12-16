@@ -2,7 +2,7 @@ import SessionList from "../components/SessionList";
 import { Link } from "react-router-dom";
 import React, { useState } from "react";
 import { useSession } from "../hooks/useSession";
-import { api, setSession } from "../services/api";
+import { api, setSession, getSession } from "../services/api";
 export default function Profile() {
   const session = useSession();
   const [profile, setProfile] = useState(session.profile),
@@ -19,7 +19,9 @@ export default function Profile() {
         { method: "PATCH" },
       );
       setProfile(result.profile);
-      setSession({ ...session, profile: result.profile });
+      const current = getSession();
+      if (current?.user?.id === session.user.id)
+        setSession({ ...current, profile: result.profile });
       setMessage("Đã lưu hồ sơ.");
     } catch (e) {
       setMessage(e.message);

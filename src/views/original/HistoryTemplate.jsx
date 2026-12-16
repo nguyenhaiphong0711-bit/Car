@@ -74,7 +74,7 @@ export default function HistoryTemplate({ bindings = {} }) {
           }}
         >
           <div {...{ className: "kpi-chip" }}>
-            <span {...{ className: "kpi-label" }}>{"Tổng phiên sạc"}</span>
+            <span {...{ className: "kpi-label" }}>{"Phiên đã tải"}</span>
             <Bound
               as="strong"
               bindings={bindings}
@@ -84,7 +84,7 @@ export default function HistoryTemplate({ bindings = {} }) {
             </Bound>
           </div>
           <div {...{ className: "kpi-chip" }}>
-            <span {...{ className: "kpi-label" }}>{"Đang sạc"}</span>
+            <span {...{ className: "kpi-label" }}>{"Phiên đang mở"}</span>
             <Bound
               as="strong"
               bindings={bindings}

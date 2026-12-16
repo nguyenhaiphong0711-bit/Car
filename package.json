@@ -18,7 +18,10 @@
     "start:camera": "python camera_vision/app.py",
     "test:python": "python -m unittest discover -s tests/python -p \"test_*.py\"",
     "check:syntax": "node scripts/check.js",
-    "auth:keys": "node scripts/auth-keys.js"
+    "auth:keys": "node scripts/auth-keys.js",
+    "setup": "node scripts/setup.js",
+    "doctor": "node scripts/doctor.js",
+    "db:bundle": "node scripts/database-bundle.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

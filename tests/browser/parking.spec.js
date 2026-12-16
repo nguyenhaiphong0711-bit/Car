@@ -16,6 +16,7 @@ async function setup(page, role = "user") {
   let reserved = false,
     failReserve = false;
   const requests = [];
+  let loggedIn = false;
   const physical = ["A01", "A02", "A03", "A04"].map((id) => ({
     id,
     status: "EMPTY",
@@ -26,6 +27,7 @@ async function setup(page, role = "user") {
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     let body = {};
+    if (path === "/api/auth/login") loggedIn = true;
     if (path === "/api/auth/login")
       body = {
         access_token: "test-token",
@@ -38,7 +40,12 @@ async function setup(page, role = "user") {
         json: { error: "No active session" },
       });
     else if (path === "/api/auth/sessions") body = { data: [] };
-    else if (path === "/api/state") body = { online: false, payload: null };
+    else if (path === "/api/state")
+      body = {
+        online: loggedIn,
+        receivedAt: loggedIn ? Date.now() : null,
+        payload: loggedIn ? { slots: physical } : null,
+      };
     else if (path === "/api/parking/bootstrap")
       body = {
         slots: physical.map((s) => ({
@@ -903,4 +910,216 @@ test("repeated signup reports a verified existing-account login", async ({
   await expect(page.locator(".notyf__toast--success")).toContainText(
     "Tài khoản đã tồn tại",
   );
+});
+
+test("database setup failures preserve live hardware readings and block mutations", async ({
+  page,
+}) => {
+  await setup(page);
+  const slots = ["A01", "A02", "A03", "A04"].map((id) => ({
+    id,
+    status: "EMPTY",
+    occupied: false,
+    chargePower: 0,
+    tempC: 42,
+    tempOk: true,
+    ultraOk: true,
+    alignment: "NONE",
+    cable: "NONE",
+  }));
+  Object.assign(slots[0], {
+    status: "CHARGING",
+    occupied: true,
+    chargePower: 40,
+    alignment: "ALIGNED",
+    cable: "CONNECTED",
+  });
+  await page.route("**/api/state", (r) =>
+    r.fulfill({
+      json: {
+        online: true,
+        receivedAt: Date.now(),
+        payload: {
+          state: "WARNING",
+          slots,
+          gas_pct: 45,
+          temperature: 42,
+          actuators: { fanLevel: 50, gate: "OPEN" },
+        },
+      },
+    }),
+  );
+  let failed = true,
+    actions = 0;
+  await page.route("**/api/parking/bootstrap", (r) =>
+    failed
+      ? r.fulfill({
+          status: 503,
+          json: {
+            error:
+              "Database bãi đỗ chưa được cài đầy đủ. Chạy database/INSTALL.sql.",
+          },
+        })
+      : r.fulfill({
+          json: {
+            slots: slots.map((s) => ({ id: s.id })),
+            commands: [],
+            sessions: [],
+          },
+        }),
+  );
+  await page.route("**/api/parking/reserve", (r) => {
+    actions++;
+    return r.fulfill({ json: {} });
+  });
+  await login(page);
+  await expect(page.locator("#pk-gas")).toHaveText("45%");
+  await expect(page.locator("#pk-fan")).toHaveText("50%");
+  await page.getByRole("option", { name: /^Ô A01/ }).click();
+  await expect(page.locator("#sel-power-val")).toHaveText("40% PWM");
+  await expect(page.locator("#sel-cam")).toContainText("CONNECTED");
+  await expect(
+    page.getByRole("button", { name: "Đặt chỗ", exact: true }),
+  ).toBeDisabled();
+  expect(actions).toBe(0);
+  failed = false;
+  await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+  await expect(page.getByText("Bạn chưa gửi lệnh nào.")).toBeVisible();
+});
+test("safety screen reads firmware state and gas_pct fields", async ({
+  page,
+}) => {
+  await setup(page, "admin");
+  await page.route("**/api/state", (r) =>
+    r.fulfill({
+      json: {
+        online: true,
+        receivedAt: Date.now(),
+        payload: {
+          state: "WARNING",
+          gas_pct: 45,
+          temperature: 42,
+          slots: [],
+          actuators: { fanLevel: 50 },
+        },
+      },
+    }),
+  );
+  await page.route("**/api/safety?*", (r) =>
+    r.fulfill({ json: { data: [], total: 0 } }),
+  );
+  await login(page);
+  await page
+    .getByRole("link", { name: "An toàn", exact: true })
+    .first()
+    .click();
+  await expect(page.locator("#saf-state-badge")).toHaveText("WARNING");
+  await expect(page.locator("#saf-gas-reading")).toHaveText("45 %");
+});
+for (const kind of ["profile", "password"]) {
+  test(`a pending ${kind} response cannot restore a logged-out session`, async ({
+    page,
+  }) => {
+    await setup(page);
+    let release,
+      submitted = false;
+    const hold = new Promise((r) => (release = r));
+    await page.route(
+      kind === "profile" ? "**/api/profile" : "**/api/auth/password",
+      async (r) => {
+        if (r.request().method() === "GET")
+          return r.fulfill({ json: { profile } });
+        submitted = true;
+        await hold;
+        return r.fulfill({
+          json:
+            kind === "profile"
+              ? { profile }
+              : { access_token: "changed-token", user },
+        });
+      },
+    );
+    await login(page);
+    await page
+      .getByRole("link", { name: "Hồ sơ", exact: true })
+      .first()
+      .click();
+    if (kind === "password") {
+      await page
+        .getByRole("link", { name: "Đổi mật khẩu", exact: true })
+        .click();
+      await page
+        .getByLabel("Mật khẩu mới", { exact: true })
+        .fill("new-password123");
+      await page
+        .getByLabel("Nhập lại mật khẩu", { exact: true })
+        .fill("new-password123");
+    }
+    const response = page.waitForResponse(
+      (r) =>
+        r
+          .url()
+          .endsWith(
+            kind === "profile" ? "/api/profile" : "/api/auth/password",
+          ) && r.request().method() !== "GET",
+    );
+    await page
+      .getByRole("button", {
+        name: kind === "profile" ? "Lưu hồ sơ" : "Lưu mật khẩu",
+        exact: true,
+      })
+      .click();
+    await expect.poll(() => submitted).toBe(true);
+    await page.evaluate(async () => {
+      (await import("/src/views/services/api.js")).setSession(null);
+    });
+    release();
+    await (await response).finished();
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    expect(
+      await page.evaluate(async () =>
+        (await import("/src/views/services/api.js")).getSession(),
+      ),
+    ).toBeNull();
+  });
+}
+
+test("stale telemetry cannot leave parking actions enabled", async ({
+  page,
+}) => {
+  await setup(page);
+  let stale = false;
+  const slots = ["A01", "A02", "A03", "A04"].map((id) => ({
+    id,
+    status: "EMPTY",
+    occupied: false,
+    chargePower: 0,
+    tempC: 25,
+  }));
+  await page.route("**/api/state", (r) =>
+    r.fulfill({
+      json: {
+        online: true,
+        receivedAt: Date.now() - (stale ? 20000 : 0),
+        payload: { slots },
+      },
+    }),
+  );
+  await login(page);
+  await page.getByRole("option", { name: /^Ô A01/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Đặt chỗ", exact: true }),
+  ).toBeEnabled();
+  stale = true;
+  await page.clock.install();
+  await page.clock.fastForward(21000);
+  await expect(
+    page.getByRole("button", { name: "Đặt chỗ", exact: true }),
+  ).toBeDisabled();
+  await expect(page.locator("#pk-free")).toHaveText("—/4");
 });

@@ -10,6 +10,7 @@ function checkDirectory(directory) {
   }
 }
 checkDirectory("src");
+checkDirectory("scripts");
 execFileSync(process.execPath, ["--check", "server.js"], { stdio: "inherit" });
 console.log(
   "Backend JavaScript syntax passed. Run yarn build to validate React.",

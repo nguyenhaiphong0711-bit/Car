@@ -10,7 +10,7 @@ export default function Safety() {
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const read = (v) => (device.online ? (v ?? "—") : "—");
-  const gas = read(p?.gas ?? p?.gasPct),
+  const gas = read(p?.gas_pct ?? p?.gas ?? p?.gasPct),
     temp = read(p?.temp ?? p?.temperature);
   async function send(action) {
     if (busy) return;
@@ -26,7 +26,7 @@ export default function Safety() {
   }
   const bindings = {
     "saf-state-badge": {
-      children: read(p?.fsmState),
+      children: read(p?.state ?? p?.fsmState),
       className: "status-pill is-muted",
     },
     "saf-prio-reason": { children: read(p?.priorityReason) },
@@ -48,7 +48,9 @@ export default function Safety() {
           key={id}
           className={
             "fsm-step fsm-neutral" +
-            (device.online && p?.fsmState === id ? " is-active" : "")
+            (device.online && (p?.state ?? p?.fsmState) === id
+              ? " is-active"
+              : "")
           }
         >
           <span className="fsm-vi">{label}</span>

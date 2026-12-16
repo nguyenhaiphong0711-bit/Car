@@ -2,6 +2,7 @@
 
 Ứng dụng bãi đỗ và sạc xe điện sử dụng Node.js, Express MVC, React và Supabase. Toàn bộ web dùng một package.json, một lệnh chạy và một cổng HTTP.
 
+Hướng dẫn cài đặt tập trung: [CAI-DAT.md](docs/CAI-DAT.md). Chạy `yarn setup`, `yarn doctor` và áp dụng `database/INSTALL.sql` để tránh thiếu từng phần schema.
 Giao diện React giữ bố cục đen/xanh, menu ngang và các template từ bản ZIP gốc. Xem [Giao diện gốc](docs/GIAO-DIEN-GOC.md) về cách nối giao diện với API MVC.
 
 ```text

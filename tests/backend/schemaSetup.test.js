@@ -1,3 +1,4 @@
+import { buildDatabaseBundle } from "../../scripts/database-bundle.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
@@ -11,24 +12,58 @@ test("fresh Supabase schema setup supports Node JWT sessions and existing RLS", 
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE SQL STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  GRANT USAGE ON SCHEMA auth TO authenticated;
  INSERT INTO auth.users(id,email,raw_user_meta_data)VALUES('${uid}','driver@example.test','{"full_name":"Driver"}');`);
-    const files = [
-      "cloud_hub/supabase_schema.sql",
-      "cloud_hub/supabase_auth_roles.sql",
-      ...[
-        "001_parking.sql",
-        "002_history_and_review.sql",
-        "003_user_alerts.sql",
-        "004_admin_users.sql",
-        "005_measured_sessions.sql",
-        "006_node_jwt_sessions.sql",
-        "007_private_history_reads.sql",
-      ].map((name) => "database/migrations/" + name),
-    ];
-    for (let iteration = 0; iteration < 2; iteration++)
-      for (const file of files)
-        await db.exec(
-          await readFile(new URL("../../" + file, import.meta.url), "utf8"),
-        );
+    const bundle = await buildDatabaseBundle();
+    assert.equal(
+      (
+        await readFile(
+          new URL("../../database/INSTALL.sql", import.meta.url),
+          "utf8",
+        )
+      ).replace(/\r\n/g, "\n"),
+      bundle,
+    );
+    await db.exec(bundle);
+    await db.query("UPDATE public.user_profiles SET role='admin' WHERE id=$1", [
+      uid,
+    ]);
+    await db.query(
+      "UPDATE public.sepcs_parking_slots SET reservation_user=$1,reserved_until=now()+interval '5 minutes' WHERE id='A01'",
+      [uid],
+    );
+    await db.exec(
+      "INSERT INTO public.safety_events(event_type,message) VALUES('PRESERVED','Existing data')",
+    );
+    await db.exec(bundle);
+    assert.equal(
+      (
+        await db.query("SELECT role FROM public.user_profiles WHERE id=$1", [
+          uid,
+        ])
+      ).rows[0].role,
+      "admin",
+    );
+    assert.equal(
+      (
+        await db.query(
+          "SELECT reservation_user FROM public.sepcs_parking_slots WHERE id='A01'",
+        )
+      ).rows[0].reservation_user,
+      uid,
+    );
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int AS total FROM public.safety_events WHERE event_type='PRESERVED'",
+        )
+      ).rows[0].total,
+      1,
+    );
+    await db.query("UPDATE public.user_profiles SET role='user' WHERE id=$1", [
+      uid,
+    ]);
+    await db.exec(
+      "DELETE FROM public.safety_events WHERE event_type='PRESERVED'",
+    );
     await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
       uid,
     ]);

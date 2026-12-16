@@ -90,7 +90,9 @@ export default function Sensors() {
             ? unit(
                 "MQ-135",
                 device.online
-                  ? (device.payload?.gas ?? device.payload?.gasPct)
+                  ? (device.payload?.gas_pct ??
+                      device.payload?.gas ??
+                      device.payload?.gasPct)
                   : null,
               )
             : slots.length

@@ -26,7 +26,22 @@ export default function PersonalHistory() {
     load();
   }, []);
   const rows = data.filter((s) => filter === "ALL" || s.slot_id === filter);
+  const durations = rows
+    .filter(
+      (s) =>
+        s.ended_at &&
+        Number.isFinite(Date.parse(s.requested_at)) &&
+        Number.isFinite(Date.parse(s.ended_at)),
+    )
+    .map((s) =>
+      Math.max(
+        0,
+        (Date.parse(s.ended_at) - Date.parse(s.requested_at)) / 60000,
+      ),
+    );
   const b = {
+    "uh-col-soc": { children: "Pin mục tiêu" },
+    "uh-col-dur": { children: "Thời lượng phiên" },
     "uh-account-sub": { children: session.user.email },
     "uh-slot-filter": {
       value: filter,
@@ -36,12 +51,16 @@ export default function PersonalHistory() {
     "uh-total": { children: rows.length },
     "uh-active": { children: rows.filter((s) => !s.ended_at).length },
     "uh-energy": { children: "—" },
-    "uh-avg-dur": { children: "—" },
+    "uh-avg-dur": {
+      children: durations.length
+        ? `${Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)}p`
+        : "—",
+    },
     "uh-sync-pill": {
       children: busy ? "Đang tải" : error ? "Chưa tải được" : "Đã tải",
       className: "status-pill is-muted",
     },
-    "uh-empty-box": { hidden: rows.length > 0 },
+    "uh-empty-box": { hidden: rows.length > 0 || busy || !!error },
     "btn-uh-go-parking": { onClick: () => navigate("/") },
     "uh-table-wrap": { hidden: rows.length === 0 },
     "uh-table-body": {
@@ -76,6 +95,11 @@ export default function PersonalHistory() {
   return (
     <>
       <HistoryTemplate bindings={b} />
+      <p className="wrap text-muted">
+        Thống kê tối đa 50 phiên gần nhất. Thời lượng tính từ lúc yêu cầu mở
+        phiên, không phải thời gian thực sạc. Số đo điện năng và pin thực tế
+        chưa có sẽ để trống.
+      </p>
       {error && (
         <div className="wrap">
           <p role="alert">{error}</p>

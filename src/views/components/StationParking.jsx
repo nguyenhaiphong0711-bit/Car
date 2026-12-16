@@ -4,7 +4,7 @@ import ParkingTemplate from "../original/ParkingTemplate";
 import { buildEvCarSvg } from "../original/car";
 const labels = {
   EMPTY: "Trống",
-  PARKED: "Chờ cắm súng",
+  PARKED: "Đang đỗ · Chưa sạc",
   CHARGING: "Đang sạc",
   RESERVED: "Đã đặt chỗ",
   CONFIRMING: "Chờ xác nhận",
@@ -46,6 +46,7 @@ export default function StationParking({
   device = { online: false, payload: null },
   data,
   act,
+  actionsReady = true,
   busy = null,
   targetSoc = 80,
   setTargetSoc,
@@ -100,7 +101,7 @@ export default function StationParking({
           Đăng nhập để đặt chỗ và sạc
         </Link>
       );
-    const disabled = busy !== null;
+    const disabled = busy !== null || !actionsReady;
     return (
       <>
         {!unavailable && (
@@ -168,7 +169,9 @@ export default function StationParking({
     },
     "pk-gas": {
       children:
-        live && (p?.gasPct ?? p?.gas) != null ? `${p.gasPct ?? p.gas}%` : "—",
+        live && (p?.gas_pct ?? p?.gasPct ?? p?.gas) != null
+          ? `${p.gas_pct ?? p.gasPct ?? p.gas}%`
+          : "—",
     },
     "pk-status": {
       children: live ? p?.priorityReason || "Trực tuyến" : "Chờ kết nối",
@@ -266,7 +269,21 @@ export default function StationParking({
         );
       }),
     },
-    "bay-pick-prompt": { hidden: !!selected },
+    "bay-pick-prompt": {
+      hidden: !!selected,
+      children: (
+        <>
+          <div className="bay-pick-title">
+            Chọn một ô để xem trạng thái và điều khiển
+          </div>
+          <p className="bay-pick-sub">
+            Chọn ô chỉ mở phần theo dõi, chưa giữ chỗ. Dùng nút Đặt chỗ để giữ ô
+            trong 5 phút. Phiên đang mở chỉ kết thúc khi thiết bị xác nhận xe đã
+            rời ô.
+          </p>
+        </>
+      ),
+    },
     "bay-detail-panel": { hidden: !selected },
     "sel-title": { children: `Ô ${selected || "A01"}` },
     "sel-tag": {
@@ -278,8 +295,10 @@ export default function StationParking({
     },
     "sel-temp-val": { children: live && temp != null ? `${temp} °C` : "— °C" },
     "sel-temp-sub": { children: live ? "Theo cảm biến" : "Chưa có dữ liệu" },
-    "sel-power-val": { children: live && power != null ? `${power} W` : "— W" },
-    "sel-power-sub": { children: "Theo telemetry thiết bị" },
+    "sel-power-val": {
+      children: live && power != null ? `${power}% PWM` : "—",
+    },
+    "sel-power-sub": { children: "Mức điều khiển PWM, không phải số đo W" },
     "pk-temp-chart": {
       element: (
         <Spark
@@ -305,8 +324,9 @@ export default function StationParking({
     },
     "sel-cam": {
       children: live
-        ? [slot?.alignment, slot?.cableState].filter(Boolean).join(" · ") ||
-          "Chưa có dữ liệu"
+        ? [slot?.alignment, slot?.cable ?? slot?.cableState]
+            .filter(Boolean)
+            .join(" · ") || "Chưa có dữ liệu"
         : "Chưa có dữ liệu",
     },
     "sel-relay": {
