@@ -192,3 +192,11 @@ button:disabled {
   color: var(--muted);
   margin-top: 16px;
 }
+
+/* Auth dialogs and image overlays must not hide feedback. */
+.notyf {
+  z-index: 10000;
+}
+.notyf__toast {
+  font-family: var(--font-sans);
+}

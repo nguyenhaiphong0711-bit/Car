@@ -41,6 +41,7 @@
     "joi": "^18",
     "jsonwebtoken": "^9",
     "mqtt": "^5.13.0",
+    "notyf": "3.10.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0",

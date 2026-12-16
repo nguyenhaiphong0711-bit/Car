@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import AuthFrame from "../components/AuthFrame";
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -17,10 +18,12 @@ export default function Login() {
       setSession(result);
       const { profile } = await api("/profile");
       setSession({ ...result, profile });
+      notify.success("Đăng nhập thành công.");
       navigate(location.state?.from || "/parking", { replace: true });
     } catch (error) {
       setSession(null);
       setMessage(error.message);
+      notify.error(error.message);
     } finally {
       setBusy(false);
     }

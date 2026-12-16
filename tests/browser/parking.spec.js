@@ -678,11 +678,170 @@ test("simulation stays local and never sends a physical command", async ({
     .first()
     .click();
   await page.getByRole("button", { name: "Ô 2", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Ô 2", exact: true })).toHaveAttribute("aria-pressed","true");
+  await expect(
+    page.getByRole("button", { name: "Ô 2", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Đỗ đúng", exact: true }).click();
   await page.getByRole("button", { name: "Cắm dây sạc", exact: true }).click();
   await page.getByRole("button", { name: "Nguy cơ cháy", exact: true }).click();
   await expect(page.locator("#sim-io-prio")).toHaveText("P0");
   await expect(page.locator("#sim-pccc-banner")).toBeVisible();
   expect(commands).toBe(0);
+});
+
+async function fillSignup(page, confirmation = "password123") {
+  await page.goto("/signup");
+  await page.getByLabel("Họ và tên").fill("Nguyễn Văn A");
+  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("password123");
+  await page
+    .getByLabel("Nhập lại mật khẩu", { exact: true })
+    .fill(confirmation);
+}
+test("signup shows a Notyf success toast above the dialog", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/api/auth/signup", (r) =>
+    r.fulfill({ status: 201, json: { message: "Kiểm tra email xác nhận." } }),
+  );
+  await fillSignup(page);
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  const toast = page.locator(".notyf__toast--success");
+  await expect(toast).toBeVisible();
+  await expect(toast).toContainText("Kiểm tra email xác nhận.");
+  expect(
+    await toast.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(
+        document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+      );
+    }),
+  ).toBe(true);
+});
+test("signup reports validation and server failure without losing fields", async ({
+  page,
+}) => {
+  await setup(page);
+  let requests = 0;
+  await page.route("**/api/auth/signup", (r) => {
+    requests++;
+    return r.fulfill({
+      status: 503,
+      json: { error: "Chưa cấu hình khóa JWT" },
+    });
+  });
+  await fillSignup(page, "different");
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(page.locator(".notyf__toast--error").last()).toContainText(
+    "Mật khẩu nhập lại chưa khớp",
+  );
+  expect(requests).toBe(0);
+  await page
+    .getByLabel("Nhập lại mật khẩu", { exact: true })
+    .fill("password123");
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(page.locator("form [role=alert]")).toHaveText(
+    "Chưa cấu hình khóa JWT",
+  );
+  await expect(page.locator(".notyf__toast--error").last()).toContainText(
+    "Chưa cấu hình khóa JWT",
+  );
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(
+    user.email,
+  );
+  await expect(
+    page.getByRole("button", { name: "Đăng ký", exact: true }),
+  ).toBeEnabled();
+});
+test("signup displays pending state and prevents duplicate submissions", async ({
+  page,
+}) => {
+  await setup(page);
+  let requests = 0,
+    release;
+  const hold = new Promise((r) => {
+    release = r;
+  });
+  await page.route("**/api/auth/signup", async (r) => {
+    requests++;
+    await hold;
+    await r.fulfill({ status: 201, json: { message: "Kiểm tra email." } });
+  });
+  await fillSignup(page);
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Đang đăng ký…", exact: true }),
+  ).toBeDisabled();
+  await page.locator("form").evaluate((form) => {
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  expect(requests).toBe(1);
+  release();
+  await expect(page.locator(".notyf__toast--success")).toBeVisible();
+  expect(requests).toBe(1);
+});
+test("signup network errors and timeout restore the submit button", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/api/auth/signup", (r) => r.abort("failed"));
+  await fillSignup(page);
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(page.locator(".notyf__toast--error").last()).toContainText(
+    "Không kết nối được máy chủ",
+  );
+  await expect(
+    page.getByRole("button", { name: "Đăng ký", exact: true }),
+  ).toBeEnabled();
+  await page.clock.install();
+  let release;
+  const hold = new Promise((r) => {
+    release = r;
+  });
+  await page.route("**/api/auth/signup", async (r) => {
+    await hold;
+    await r.fulfill({ status: 201, json: { message: "OK" } }).catch(() => {});
+  });
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Đang đăng ký…", exact: true }),
+  ).toBeDisabled();
+  await page.clock.fastForward(21000);
+  await expect(page.locator("form [role=alert]")).toContainText(
+    "Máy chủ phản hồi quá lâu",
+  );
+  await expect(
+    page.getByRole("button", { name: "Đăng ký", exact: true }),
+  ).toBeEnabled();
+  release();
+});
+test("Notyf treats server messages as text instead of executing HTML", async ({
+  page,
+}) => {
+  await setup(page);
+  const message = '<img src=x onerror="window.toastInjected=true">';
+  await page.route("**/api/auth/signup", (r) =>
+    r.fulfill({ status: 400, json: { error: message } }),
+  );
+  await fillSignup(page);
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(page.locator(".notyf__message").last()).toHaveText(message);
+  await expect(page.locator(".notyf__message img")).toHaveCount(0);
+  expect(await page.evaluate(() => window.toastInjected)).toBeUndefined();
+});
+test("signup auto-login keeps its success toast after navigation", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/api/auth/signup", (r) =>
+    r.fulfill({ status: 201, json: { access_token: "signup-token", user } }),
+  );
+  await fillSignup(page);
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(page).toHaveURL("/parking");
+  await expect(page.locator(".notyf__toast--success")).toContainText(
+    "Đăng ký thành công",
+  );
 });

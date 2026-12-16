@@ -27,7 +27,41 @@ export function setSession(value) {
   for (const listener of listeners) listener();
 }
 async function request(path, body, method, responseType, tokenOverride) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    return await performRequest(
+      path,
+      body,
+      method,
+      responseType,
+      tokenOverride,
+      controller.signal,
+    );
+  } catch (error) {
+    if (controller.signal.aborted)
+      throw new Error(
+        "Máy chủ phản hồi quá lâu. Vui lòng kiểm tra kết nối và thử lại.",
+      );
+    if (error instanceof TypeError)
+      throw new Error(
+        "Không kết nối được máy chủ. Vui lòng kiểm tra kết nối và thử lại.",
+      );
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function performRequest(
+  path,
+  body,
+  method,
+  responseType,
+  tokenOverride,
+  signal,
+) {
   const response = await fetch(base + "/api" + path, {
+    signal,
     credentials: "include",
     method: method || (body === undefined ? "GET" : "POST"),
     headers: {

@@ -72,3 +72,7 @@ Kiểm thử có ký JWT thật bằng jsonwebtoken, sửa token, sai issuer/aud
 Tài liệu tham khảo gồm [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken), [Supabase Auth](https://supabase.com/docs/guides/auth/sessions) và [thuộc tính cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie).
 
 Migration 007 đưa quyền đọc trực tiếp các bảng lịch sử về admin, đồng nhất với API. Dashboard hiện tại vẫn đọc trạng thái công khai từ Node/MQTT. Các quyền ghi phục vụ Hub và thiết bị từ phiên bản cũ được giữ để duy trì tích hợp hiện có.
+
+## Phản hồi trên giao diện
+
+Đăng ký và đăng nhập hiển thị thông báo Notyf. Form đăng ký dùng chung schema Joi với backend, báo đang xử lý và chặn gửi trùng. Kết quả cần xác nhận email được hiển thị ngay trong form. Nếu backend cấp phiên trực tiếp, thông báo thành công vẫn hiện sau khi chuyển trang. Lỗi API, mất kết nối hoặc chờ quá 20 giây được thông báo; form giữ dữ liệu để sửa hoặc thử lại.
