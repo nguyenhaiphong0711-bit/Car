@@ -1,0 +1,20 @@
+# Chỉ tải lên Vercel đúng phần Web App tĩnh (web_app/front_end + web_app/back_end/*.js)
+# Bỏ qua toàn bộ AI models, dataset, firmware, Cloud Hub và tài liệu để deploy trong ~5 giây
+.git
+.github
+camera_vision
+cloud_hub
+docs
+firmware
+launcher
+web_app/back_end/*.py
+web_app/back_end/__pycache__
+web_app/back_end/README.md
+web_app/front_end/README.md
+README.md
+package.json
+*.bat
+*.exe
+*.py
+*.md
+*.log

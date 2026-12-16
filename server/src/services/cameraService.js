@@ -1,0 +1,10 @@
+import {config} from '../config/env.js';
+export async function cameraRequest(path,body) {
+ const response=await fetch(config.pythonHub+path,{
+  method:body===undefined?'GET':'POST',signal:AbortSignal.timeout(5000),
+  headers:{'Content-Type':'application/json',...(config.deviceToken?{Authorization:`Bearer ${config.deviceToken}`}:{})},
+  ...(body===undefined?{}:{body:JSON.stringify(body)})
+ });
+ if(!response.ok) throw Object.assign(new Error('Python Hub từ chối yêu cầu'),{status:502});
+ return response.json();
+}

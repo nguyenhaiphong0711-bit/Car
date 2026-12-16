@@ -1,0 +1,4 @@
+import React,{useEffect,useState} from 'react';
+import {io} from 'socket.io-client';
+import {api,base,setSession} from '../services/api';
+export default function Login(){const [message,setMessage]=useState('');async function submit(e){e.preventDefault();try{const f=new FormData(e.currentTarget);setSession(await api('/auth/login',Object.fromEntries(f)));setMessage('Đã đăng nhập. Bạn có thể mở các trang lịch sử.');}catch(e){setMessage(e.message);}}return <><h1>Đăng nhập</h1><form className="panel" onSubmit={submit}><label>Email<input name="email" type="email" required autoComplete="username"/></label><label>Mật khẩu<input name="password" type="password" required autoComplete="current-password"/></label><button>Đăng nhập</button><button type="button" onClick={()=>{setSession(null);setMessage('Đã đăng xuất trên trình duyệt này.');}}>Đăng xuất</button><p role="status">{message}</p></form></>;}

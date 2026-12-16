@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import {createApp} from '../src/app.js';
+import {createDeviceState} from '../src/models/deviceState.js';
+const service={connected:()=>false,state:createDeviceState(),publish:()=>{throw Error('must not publish');}};
+const app=createApp(service);
+test('health works without hardware',async()=>{const r=await request(app).get('/api/health');assert.equal(r.status,200);assert.equal(r.body.mqttConnected,false);});
+test('control requires authentication',async()=>{const r=await request(app).post('/api/control').send({action:'arm'});assert.equal(r.status,401);});
+test('history requires authentication',async()=>{assert.equal((await request(app).get('/api/sessions')).status,401);});
+test('telemetry is not fabricated and expires',()=>{let now=0;const state=createDeviceState(()=>now);assert.equal(state.snapshot().payload,null);assert.equal(state.snapshot().online,false);state.ingest({slots:[]});assert.equal(state.snapshot().online,true);now=15001;assert.equal(state.snapshot().online,false);});
+test('invalid telemetry leaves state intact',()=>{const state=createDeviceState();assert.equal(state.ingest([]),false);assert.equal(state.snapshot().payload,null);});

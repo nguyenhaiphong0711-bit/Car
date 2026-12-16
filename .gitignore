@@ -1,0 +1,61 @@
+# Thông tin bí mật cục bộ
+Secrets.h
+.env
+.env.*
+!.env.example
+credentials.*
+cloud_hub/.env.local
+cloud_hub/alert_snapshots/
+camera_vision/config/*.local.json
+launcher/logs/
+launcher/launcher_config.json
+launcher/build/
+launcher/dist/
+launcher/*.spec
+SEPCS_Control_Center.exe
+
+# Python & AI Vision
+.venv/
+camera_vision/.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+snapshots/
+camera_vision/snapshots/
+camera_vision/output/
+*.onnx.bak
+
+# JavaScript / Node
+node_modules/
+dist/
+coverage/
+
+# Arduino / PlatformIO
+.pio/
+build/
+*.bin
+*.elf
+*.hex
+
+# Log & OS / Office temp
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+~$*.docx
+~$*.pptx
+
+node_modules/
+client/dist/
+server/.env
+client/.env
+
+# External AI artifacts and private camera configuration
+camera_vision/dataset/
+camera_vision/models/*.onnx
+camera_vision/models/*.pt
+camera_vision/config/*.local.json

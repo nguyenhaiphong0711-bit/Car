@@ -1,0 +1,26 @@
+{
+  "name": "sepcs-smart-ev-parking",
+  "version": "2.0.0",
+  "private": true,
+  "description": "SEPCS \u2014 H\u1ec7 th\u1ed1ng b\u00e3i \u0111\u1ed7 & an to\u00e0n s\u1ea1c EV h\u1ee3p nh\u1ea5t 5 l\u1edbp (ESP32 + Camera AI + Cloud Hub + EMQX/Supabase + Web SEPCS)",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node --check web_app/back_end/config_state.js && node --check web_app/back_end/telemetry_camera.js && node --check web_app/back_end/network_mqtt_supabase.js && node --check web_app/back_end/auth_notify_safety.js && node --check web_app/front_end/js/charts_nav.js && node --check web_app/front_end/js/pages_render.js && node --check web_app/front_end/js/events_boot.js",
+    "build:web": "node scripts/build_sepcs_html.js",
+    "check:hub": "python -m py_compile cloud_hub/sepcs_cloud_hub.py web_app/back_end/hub_server.py",
+    "start:hub": "python cloud_hub/sepcs_cloud_hub.py",
+    "dev": "concurrently -k \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm start -w server",
+    "test": "npm test -w server"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

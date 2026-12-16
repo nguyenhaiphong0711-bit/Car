@@ -1,0 +1,1274 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta id="meta-theme-color" name="theme-color" content="#000000">
+  <title>SEPCS · Bãi đỗ &amp; An toàn sạc EV</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Crect%20width%3D%2724%27%20height%3D%2724%27%20rx%3D%273%27%20fill%3D%27%2376b900%27%2F%3E%3Cpath%20d%3D%27M13.8%202L4.5%2013.2h6.3L9.6%2022l9.9-11.4h-6.4L13.8%202z%27%20fill%3D%27%23000%27%2F%3E%3C%2Fsvg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Bỏ qua tới nội dung</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-row">
+      <button type="button" id="btn-mobile-menu" class="mobile-menu-btn" aria-label="Mở menu điều hướng" aria-expanded="false" aria-controls="mobile-drawer">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+
+      <a href="./" class="brand" translate="no">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" focusable="false" aria-hidden="true">
+            <path d="M13.8 2L4.5 13.2h6.3L9.6 22l9.9-11.4h-6.4L13.8 2z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-name">SEPCS</span>
+      </a>
+      <span id="mobile-cur-page" class="mobile-cur-page" aria-hidden="true">Bãi đỗ</span>
+
+      <nav class="nav-tabs" aria-label="Điều hướng chính">
+        <a href="./" class="nav-tab" data-page="about">Giới thiệu</a>
+        <a href="./" class="nav-tab is-active" data-page="parking" aria-current="page">Bãi đỗ</a>
+        <a href="./" class="nav-tab" data-page="sensors" data-admin-only="true" hidden>Cảm biến</a>
+        <a href="./" class="nav-tab" data-page="control" data-admin-only="true" hidden>Điều khiển</a>
+        <a href="./" class="nav-tab" data-page="safety" data-admin-only="true" hidden>An toàn</a>
+        <a href="./" class="nav-tab" data-page="history" data-signed-in-only="true" hidden>Lịch sử</a>
+        <a href="./" class="nav-tab" data-page="simulate" data-admin-only="true" hidden>Mô phỏng</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <div id="nav-live" class="live-status" aria-live="polite">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="nav-live-text">An toàn · 2/4 trống</span>
+        </div>
+        <button type="button" id="btn-notif-bell" class="notif-bell-btn" aria-label="Thông báo sự cố Popup" aria-expanded="false" aria-controls="notif-popover" title="Thông báo sự cố Popup">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="notif-badge" class="notif-badge" hidden>0</span>
+        </button>
+        <button type="button" id="btn-auth" class="auth-btn" aria-label="Sign In · Đăng nhập" title="Sign In · Đăng nhập" translate="no">
+          <svg class="auth-avatar-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <circle cx="12" cy="9.2" r="2.7"/>
+            <path d="M6.3 20.0 L8.4 14.6 H15.6 L17.7 20.0"/>
+          </svg>
+          <span id="btn-auth-label">Sign In</span>
+        </button>
+        <button type="button" id="btn-theme" class="theme-btn" aria-label="Chuyển giao diện Sáng / Tối" aria-pressed="false" title="Chuyển giao diện Sáng / Tối">
+          <span id="theme-icon" class="theme-icon" aria-hidden="true"></span>
+          <span id="theme-label">Sáng</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop" aria-hidden="true"></div>
+  <aside id="mobile-drawer" class="mobile-drawer" aria-label="Menu điều hướng di động" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-brand" translate="no">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="13" height="13" focusable="false" aria-hidden="true">
+            <path d="M13.8 2L4.5 13.2h6.3L9.6 22l9.9-11.4h-6.4L13.8 2z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>SEPCS</span>
+      </div>
+      <button type="button" id="btn-drawer-close" class="drawer-close-btn" aria-label="Đóng menu">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <nav class="drawer-nav" aria-label="Danh mục trang">
+      <a href="./" class="drawer-item" data-page="about">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Giới thiệu</span>
+      </a>
+      <a href="./" class="drawer-item is-active" data-page="parking" aria-current="page">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>
+        <span>Bãi đỗ</span>
+      </a>
+      <a href="./" class="drawer-item" data-page="history" data-signed-in-only="true" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+        <span>Lịch sử</span>
+      </a>
+      <div class="drawer-sep" data-admin-only="true" role="separator" hidden></div>
+      <a href="./" class="drawer-item" data-page="sensors" data-admin-only="true" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+        <span>Cảm biến</span>
+      </a>
+      <a href="./" class="drawer-item" data-page="control" data-admin-only="true" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span>Điều khiển</span>
+      </a>
+      <a href="./" class="drawer-item" data-page="safety" data-admin-only="true" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>An toàn</span>
+      </a>
+      <a href="./" class="drawer-item" data-page="simulate" data-admin-only="true" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span>Mô phỏng</span>
+      </a>
+    </nav>
+    <div class="drawer-foot">
+      <div id="drawer-role-pill" class="drawer-role-pill">Chế độ: Khách (Guest)</div>
+      <button type="button" id="btn-drawer-auth" class="btn btn-nv btn-sm">Sign In / Đăng ký</button>
+    </div>
+  </aside>
+
+  <div id="alert-bar" class="alert-bar" role="alert" hidden>
+    <div class="wrap alert-row">
+      <div class="alert-copy">
+        <span id="alert-tag" class="alert-tag">ĐÃ NGẮT ĐIỆN</span>
+        <span id="alert-msg">Đã ngắt nguồn sạc và khóa an toàn.</span>
+      </div>
+      <button type="button" id="btn-alert-safety" class="btn btn-nv btn-sm" data-admin-only="true" hidden>Mở An toàn</button>
+    </div>
+  </div>
+
+  <main id="main-content">
+    <div id="align-reject-panel" class="align-reject-panel" role="alert" hidden>
+      <div class="wrap">
+        <div class="align-reject-card">
+          <div class="align-reject-media">
+            <img id="align-reject-img" alt="Ảnh camera xe đỗ chưa đúng vạch yêu cầu đỗ lại" title="Bấm để phóng to ảnh">
+            <span id="align-reject-src" class="align-reject-chip mono">CAMERA AI</span>
+          </div>
+          <div class="align-reject-body">
+            <div class="align-reject-head">
+              <span id="align-reject-badge" class="status-pill is-err">TỪ CHỐI CẤP SẠC</span>
+              <span id="align-reject-time" class="mono align-reject-time">--</span>
+              <button type="button" id="btn-align-reject-close" class="btn btn-outline btn-sm">Đã xem</button>
+            </div>
+            <h2 id="align-reject-title">Ô A01 đỗ chưa đúng vạch — Từ chối cấp nguồn sạc</h2>
+            <p id="align-reject-msg">Vui lòng lùi xe và đỗ lại đúng giữa vạch sơn trước khi yêu cầu cấp nguồn sạc.</p>
+            <div class="align-reject-steps mono">
+              <span>1. Ngắt điện cấp sạc · Đầu đo nhiệt ngủ</span>
+              <span>2. Đỗ xe thẳng đúng giữa vạch sơn</span>
+              <span>3. Cắm lại súng để tự động cấp sạc</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="cam-occluded-banner" class="occluded-banner" role="alert" hidden>
+      <div class="wrap occluded-row">
+        <span class="prio-badge is-p2 mono">P2 · FAIL-SAFE</span>
+        <span id="cam-occluded-msg">Camera AI đang bị che khuất — Giữ nguyên xe đang sạc trước đó, tạm chặn cấp sạc cho xe mới vào cho tới khi hết che.</span>
+      </div>
+    </div>
+
+    <div id="os-notif-prompt-bar" class="os-notif-bar" role="region" aria-label="Cấp quyền thông báo hệ thống" hidden>
+      <div class="wrap os-notif-row">
+        <span class="os-notif-text">Bật <strong>thông báo thực của Windows / Điện thoại</strong> để nhận cảnh báo PCCC, đỗ lệch và sạc đầy ngay cả khi thu nhỏ trình duyệt.</span>
+        <div class="os-notif-actions">
+          <button type="button" id="btn-os-notif-allow" class="btn btn-nv btn-sm">Cho phép thông báo</button>
+          <button type="button" id="btn-os-notif-dismiss" class="os-notif-dismiss" aria-label="Ẩn gợi ý">×</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page 0: Giới thiệu -->
+    <section id="page-about" class="page-view" data-page="about" hidden>
+      <div class="wrap">
+        <div class="nv-panel about-hero">
+          <div class="about-hero-copy">
+            <span class="about-eyebrow mono">SEPCS · SMART EV PARKING &amp; CHARGING SAFETY</span>
+            <h1>Bãi đỗ &amp; Trạm sạc Xe điện Thông minh Giám sát An toàn 24/7</h1>
+            <p class="about-lead">
+              Hệ thống IoT phân tầng <strong>ESP32 Slave</strong> (xử lý biên cảm biến siêu âm HC-SR04, nhiệt độ DS18B20, khí gas MQ-135, barie tự động &amp; bắt tay LAN với Camera AI) kết hợp <strong>ESP8266 Master Gateway</strong> (ESP-NOW v2 hai chiều, màn hình OLED hiển thị số chỗ trống &amp; cầu nối EMQX Cloud) đảm bảo cấp điện an toàn tuyệt đối theo thứ tự ưu tiên P0 → P5.
+            </p>
+            <div class="about-hero-actions">
+              <button type="button" id="btn-about-go-parking" class="btn btn-nv">Xem sơ đồ bãi đỗ →</button>
+            </div>
+          </div>
+          <div class="about-live-box">
+            <div class="about-stat">
+              <span class="kpi-label">Ô trống hiện tại</span>
+              <strong id="ab-free" class="kpi-val is-nv">--/4</strong>
+            </div>
+            <div class="about-stat">
+              <span class="kpi-label">Trạng thái trạm</span>
+              <strong id="ab-state" class="kpi-val">An toàn</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="nv-panel">
+          <div class="panel-bar">
+            <h2>Quy trình Đỗ &amp; Sạc An toàn 3 Bước</h2>
+            <span class="mono text-muted">Có xe → Đỗ đúng → Cắm súng sạc</span>
+          </div>
+          <div class="about-grid-3">
+            <div class="about-card">
+              <span class="about-step mono">01</span>
+              <h3>Đỗ xe thẳng giữa vạch sơn</h3>
+              <p>Cảm biến siêu âm xác nhận xe ổn định trong ô và Camera AI kiểm tra độ thẳng hàng. Nếu xe đỗ chéo hoặc lệch vạch, hệ thống tự động chụp ảnh cận cảnh nhắc điều chỉnh.</p>
+            </div>
+            <div class="about-card">
+              <span class="about-step mono">02</span>
+              <h3>Cắm súng sạc vào cổng xe</h3>
+              <p>Chỉ khi xe đã đỗ đúng vạch và Camera AI xác nhận phát hiện súng sạc cắm vào xe, trụ sạc mới cấp điện và kích hoạt đầu đo nhiệt độ giám sát liên tục.</p>
+            </div>
+            <div class="about-card">
+              <span class="about-step mono">03</span>
+              <h3>Bảo vệ PCCC đa tầng P0 → P5</h3>
+              <p>Tự động tăng tốc quạt thông gió 5 cấp theo nhiệt độ/khí gas và ngắt Relay tổng tức thì kèm còi cảnh báo khi phát hiện quá nhiệt, tốc độ tăng nhiệt bất thường hoặc rò khí.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 1: Bãi đỗ -->
+    <section id="page-parking" class="page-view" data-page="parking">
+      <div class="wrap">
+        <div class="page-head">
+          <h1>Bãi đỗ</h1>
+          <div class="kpi-bar" aria-label="Chỉ số hiện tại">
+            <div class="kpi-chip">
+              <span class="kpi-label">Trống</span>
+              <strong id="pk-free" class="kpi-val is-muted">--/4</strong>
+            </div>
+            <div class="kpi-chip">
+              <span class="kpi-label">Đang sạc</span>
+              <strong id="pk-chg" class="kpi-val is-muted">--</strong>
+            </div>
+            <div class="kpi-chip" id="pk-fan-box">
+              <span class="kpi-label">Công suất quạt</span>
+              <strong id="pk-fan" class="kpi-val is-muted">--</strong>
+            </div>
+            <div class="kpi-chip" id="pk-gas-box">
+              <span class="kpi-label">Khí</span>
+              <strong id="pk-gas" class="kpi-val is-muted">--</strong>
+            </div>
+            <div class="kpi-chip" id="pk-status-box">
+              <span class="kpi-label">Trạng thái</span>
+              <strong id="pk-status" class="kpi-val is-muted">Chờ kết nối</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="nv-panel parking-lot-panel">
+          <div class="panel-bar">
+            <h2>Sơ đồ đỗ song song</h2>
+            <div class="bay-legend" aria-label="Trạng thái ô">
+              <span><i class="sq sq-empty" aria-hidden="true"></i>Trống</span>
+              <span><i class="sq sq-confirming" aria-hidden="true"></i>Chờ xác nhận</span>
+              <span><i class="sq sq-parked" aria-hidden="true"></i>Chờ cắm súng</span>
+              <span><i class="sq sq-charging" aria-hidden="true"></i>Đang sạc</span>
+              <span><i class="sq sq-misaligned" aria-hidden="true"></i>Đỗ lệch</span>
+              <span><i class="sq sq-fault" aria-hidden="true"></i>Khóa PCCC</span>
+            </div>
+          </div>
+          <div id="mobile-bay-nums" class="mobile-bay-nums" role="tablist" aria-label="Chọn nhanh ô đỗ 1 đến 4">
+            <button type="button" class="bay-num-btn is-active" data-bay-idx="0" role="tab" aria-selected="true"><span class="bay-num-dot" aria-hidden="true"></span><span>1</span></button>
+            <button type="button" class="bay-num-btn" data-bay-idx="1" role="tab" aria-selected="false"><span class="bay-num-dot" aria-hidden="true"></span><span>2</span></button>
+            <button type="button" class="bay-num-btn" data-bay-idx="2" role="tab" aria-selected="false"><span class="bay-num-dot" aria-hidden="true"></span><span>3</span></button>
+            <button type="button" class="bay-num-btn" data-bay-idx="3" role="tab" aria-selected="false"><span class="bay-num-dot" aria-hidden="true"></span><span>4</span></button>
+          </div>
+          <div class="driveway-lane">
+            <span>Lối xe chạy →</span>
+            <span id="pk-gate-tag" class="mono">Barie: Đóng</span>
+          </div>
+          <div class="bays-carousel-wrap">
+            <button type="button" id="btn-bay-prev" class="bay-nav-arrow is-prev" aria-label="Ô đỗ trước">‹</button>
+            <div id="bays-grid" class="bays-parallel" role="listbox" aria-label="4 ô đỗ song song A01 đến A04"></div>
+            <button type="button" id="btn-bay-next" class="bay-nav-arrow is-next" aria-label="Ô đỗ tiếp theo">›</button>
+          </div>
+        </div>
+
+        <div id="bay-pick-prompt" class="nv-panel bay-pick-prompt">
+          <div class="bay-pick-title">Chọn 1 ô sạc phía trên để mở biểu đồ theo dõi</div>
+          <p class="bay-pick-sub">Sau khi chọn ô, biểu đồ nhiệt độ, công suất và nút điều khiển sạc sẽ mở ra. Khi chưa bắt đầu sạc, bạn có thể bấm 2 lần vào ô hiện tại để thoát hoặc đổi sang ô chưa có xe; sau khi đã bắt đầu sạc sẽ khóa tới khi xe rời ô.</p>
+        </div>
+
+        <div id="bay-detail-panel" class="nv-panel bay-detail-panel" hidden>
+          <div class="panel-bar">
+            <div class="sel-head-left">
+              <h2 id="sel-title">Ô A01</h2>
+              <button type="button" id="btn-release-bay" class="btn btn-outline btn-sm" hidden>Đổi ô khác</button>
+              <span id="bay-charge-lock-tag" class="bay-lock-tag mono" hidden>Đã khóa phiên sạc · Chờ xe rời ô</span>
+            </div>
+            <span id="sel-tag" class="sel-tag mono">76%</span>
+          </div>
+
+          <div class="bay-telemetry-cards">
+            <div class="tele-card">
+              <div class="tele-head">
+                <div class="tele-meta">
+                  <span class="tele-label">Biểu đồ nhiệt độ</span>
+                  <strong id="sel-temp-val" class="tele-big mono">29.4 °C</strong>
+                </div>
+                <span id="sel-temp-sub" class="tele-sub">Bình thường</span>
+              </div>
+              <canvas id="pk-temp-chart" class="mini-sparkline" width="440" height="84" role="img" aria-label="Biểu đồ nhiệt độ ô đang chọn"></canvas>
+            </div>
+            <div class="tele-card">
+              <div class="tele-head">
+                <div class="tele-meta">
+                  <span class="tele-label">Biểu đồ công suất sạc</span>
+                  <strong id="sel-power-val" class="tele-big mono is-nv">2.5 W</strong>
+                </div>
+                <span id="sel-power-sub" class="tele-sub">5V · 0.5A mô phỏng</span>
+              </div>
+              <canvas id="pk-power-chart" class="mini-sparkline" width="440" height="84" role="img" aria-label="Biểu đồ công suất sạc ô đang chọn"></canvas>
+            </div>
+          </div>
+
+          <div class="detail-split">
+            <div class="kv-list">
+              <div class="kv-row"><span>Trạng thái</span><strong id="sel-state">Đang sạc · 76%</strong></div>
+              <div class="kv-row"><span>Loại ô</span><strong id="sel-hw">Cổng sạc 5V</strong></div>
+              <div class="kv-row"><span>Camera AI</span><strong id="sel-cam">Đúng vạch · Đã cắm</strong></div>
+              <div class="kv-row"><span>Nguồn sạc</span><strong id="sel-relay" class="mono text-nv">Đang cấp điện</strong></div>
+            </div>
+
+            <div class="detail-controls">
+              <div id="sel-soc-wrap" class="soc-selector-wrap">
+                <span class="field-label">Mức pin sạc</span>
+                <div class="soc-selector" role="group" aria-label="Chọn mức pin sạc">
+                  <button type="button" class="soc-btn" data-target-soc="80" aria-pressed="false">80%</button>
+                  <button type="button" class="soc-btn" data-target-soc="90" aria-pressed="false">90%</button>
+                  <button type="button" class="soc-btn is-active" data-target-soc="100" aria-pressed="true">100%</button>
+                </div>
+              </div>
+
+              <div id="sel-meter-wrap" class="sel-meter-wrap" hidden>
+                <div class="sel-meter-head">
+                  <span id="sel-meter-label">Tiến độ sạc</span>
+                  <strong id="sel-meter-pct" class="mono text-nv">76%</strong>
+                </div>
+                <div class="charge-bar is-charging" aria-hidden="true">
+                  <div id="sel-meter-fill" class="charge-bar-fill"></div>
+                </div>
+              </div>
+
+              <div id="sel-actions" class="sel-actions bay-action-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 2: Cảm biến -->
+    <section id="page-sensors" class="page-view" data-page="sensors" hidden>
+      <div class="wrap">
+        <div class="page-head">
+          <h1>Cảm biến</h1>
+          <span id="sen-health-pill" class="status-pill is-ok">10/11 hoạt động</span>
+        </div>
+
+        <div id="sensor-grid" class="sensor-grid" role="listbox" aria-label="Danh sách cảm biến"></div>
+
+        <div id="sensor-detail-panel" class="nv-panel">
+          <div class="panel-bar">
+            <h2 id="sen-detail-title">Camera AI · Camera_Vision</h2>
+            <span id="sen-detail-status" class="status-pill is-ok">Hoạt động</span>
+          </div>
+
+          <div id="sen-camera-panel">
+            <div id="sen-cam-unit" class="sensor-units-grid is-single"></div>
+            <div class="cam-connect-grid">
+              <div class="cam-field">
+                <label for="cam-lan-ip" class="field-label">IP LAN máy chủ Web</label>
+                <div class="input-row">
+                  <input id="cam-lan-ip" class="input mono" type="text" autocomplete="off" spellcheck="false" value="10.11.189.120:18891">
+                  <button type="button" id="btn-copy-ip" class="btn btn-outline btn-sm">Sao chép</button>
+                </div>
+              </div>
+
+              <div class="cam-field">
+                <label for="cam-endpoint" class="field-label">Đường dẫn API</label>
+                <div class="input-row">
+                  <input id="cam-endpoint" class="input mono" type="text" readonly value="/api/camera-slots">
+                  <button type="button" id="btn-copy-endpoint" class="btn btn-outline btn-sm">Sao chép</button>
+                </div>
+              </div>
+
+              <div class="cam-field">
+                <label for="cam-token" class="field-label">Token LAN (EV_DEVICE_TOKEN)</label>
+                <div class="input-row">
+                  <input id="cam-token" class="input mono" type="password" autocomplete="off" spellcheck="false">
+                  <button type="button" id="btn-toggle-token" class="btn btn-outline btn-sm">Hiện</button>
+                  <button type="button" id="btn-copy-token" class="btn btn-nv btn-sm">Sao chép</button>
+                  <button type="button" id="btn-gen-token" class="btn btn-outline btn-sm">Tạo mới</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="cam-sync-bar">
+              <span id="cam-sync-status" class="mono">Đồng bộ Camera_Vision: Sẵn sàng</span>
+              <div id="cam-slots-summary" class="cam-slots-chips"></div>
+            </div>
+          </div>
+
+          <div id="sen-esp-panel" hidden>
+            <div id="sen-esp-unit" class="sensor-units-grid is-single"></div>
+
+            <div class="esp-config-row">
+              <div class="cam-field">
+                <span class="field-label">Loại vi điều khiển (tùy chỉnh)</span>
+                <div class="seg-group" role="group" aria-label="Chọn loại bo mạch ESP">
+                  <button type="button" class="seg-btn is-active" data-hw-board="esp32" aria-pressed="true">ESP32</button>
+                  <button type="button" class="seg-btn" data-hw-board="esp8266" aria-pressed="false">ESP8266</button>
+                </div>
+              </div>
+
+              <div class="cam-field">
+                <span class="field-label">Chế độ kết nối</span>
+                <div class="seg-group" role="group" aria-label="Chọn chế độ kết nối ESP">
+                  <button type="button" class="seg-btn is-active" data-hw-mode="auto" aria-pressed="true">Tự động</button>
+                  <button type="button" class="seg-btn" data-hw-mode="server" aria-pressed="false">Máy chủ LAN</button>
+                  <button type="button" class="seg-btn" data-hw-mode="direct" aria-pressed="false">Trực tiếp ESP</button>
+                  <button type="button" class="seg-btn" data-hw-mode="mqtt" aria-pressed="false">EMQX Cloud</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="esp-lan-block" class="cam-connect-grid">
+              <div class="cam-field">
+                <label for="esp-host-input" id="esp-host-label" class="field-label">Địa chỉ IP bo mạch ESP / Máy chủ LAN</label>
+                <div class="input-row">
+                  <input id="esp-host-input" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="192.168.1.55">
+                  <button type="button" id="btn-esp-test" class="btn btn-outline btn-sm">Kiểm tra</button>
+                  <button type="button" id="btn-esp-apply" class="btn btn-nv btn-sm">Kết nối</button>
+                </div>
+              </div>
+
+              <div class="cam-field">
+                <label for="esp-endpoint-preview" class="field-label">API đồng bộ phần cứng (Telemetry &amp; Điều khiển)</label>
+                <div class="input-row">
+                  <input id="esp-endpoint-preview" class="input mono" type="text" readonly value="POST /api/telemetry · GET /api/state">
+                  <button type="button" id="btn-copy-esp-ep" class="btn btn-outline btn-sm">Sao chép</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="esp-mqtt-block" class="cloud-subpanel" hidden>
+              <div class="cloud-subhead">
+                <span class="field-label">Kết nối Realtime · EMQX Cloud (MQTT over WebSocket TLS)</span>
+                <span id="mqtt-status-badge" class="status-pill is-muted">Chưa kết nối</span>
+              </div>
+              <div class="cam-connect-grid">
+                <div class="cloud-two-col">
+                  <div class="cam-field">
+                    <label for="mqtt-url" class="field-label">EMQX WebSocket URL (WSS :8084)</label>
+                    <input id="mqtt-url" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="wss://m116b616.ala.asia-southeast1.emqxsl.com:8084/mqtt">
+                  </div>
+                  <div class="cam-field">
+                    <label for="mqtt-prefix" class="field-label">Topic Prefix</label>
+                    <input id="mqtt-prefix" class="input mono" type="text" autocomplete="off" spellcheck="false" value="sepcs/v1/lot1">
+                  </div>
+                </div>
+                <div class="cloud-two-col">
+                  <div class="cam-field">
+                    <label for="mqtt-user" class="field-label">Username (sepcs_web)</label>
+                    <input id="mqtt-user" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="sepcs_web">
+                  </div>
+                  <div class="cam-field">
+                    <label for="mqtt-pass" class="field-label">Password</label>
+                    <div class="input-row">
+                      <input id="mqtt-pass" class="input mono" type="password" autocomplete="off" spellcheck="false" placeholder="••••••••">
+                      <button type="button" id="btn-toggle-mqtt-pass" class="btn btn-outline btn-sm">Hiện</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="input-row">
+                  <button type="button" id="btn-mqtt-connect" class="btn btn-nv btn-sm">Kết nối EMQX</button>
+                  <button type="button" id="btn-mqtt-disconnect" class="btn btn-outline btn-sm">Ngắt kết nối</button>
+                  <button type="button" id="btn-copy-mqtt-topic" class="btn btn-outline btn-sm">Sao chép Topic</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="cam-sync-bar">
+              <span id="esp-sync-status" class="mono">Chế độ Tự động · Sẵn sàng kết nối ESP32 / ESP8266 (EMQX + Supabase)</span>
+              <div id="esp-pin-chips" class="cam-slots-chips"></div>
+            </div>
+
+            <div id="esp-supabase-box" class="cloud-subpanel">
+              <div class="cloud-subhead">
+                <span class="field-label">Cơ sở dữ liệu 24/7 · Supabase PostgreSQL &amp; Chia sẻ nhóm</span>
+                <span id="sb-status-badge" class="status-pill is-muted">Chưa cấu hình</span>
+              </div>
+              <div class="cam-connect-grid">
+                <div class="cloud-two-col">
+                  <div class="cam-field">
+                    <label for="sb-url" class="field-label">Supabase Project URL</label>
+                    <input id="sb-url" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="https://sqadoiwublxjkuuubyku.supabase.co">
+                  </div>
+                  <div class="cam-field">
+                    <label for="cloud-pin" class="field-label">Mã PIN điều khiển nhóm (tùy chọn)</label>
+                    <input id="cloud-pin" class="input mono" type="password" autocomplete="off" spellcheck="false" placeholder="Trống = mở · Nhập PIN để khóa người lạ">
+                  </div>
+                </div>
+                <div class="cam-field">
+                  <label for="sb-key" class="field-label">Supabase Publishable / Anon Key</label>
+                  <div class="input-row">
+                    <input id="sb-key" class="input mono" type="password" autocomplete="off" spellcheck="false" placeholder="sb_publishable_... hoặc eyJhbGci...">
+                    <button type="button" id="btn-toggle-sb-key" class="btn btn-outline btn-sm">Hiện</button>
+                  </div>
+                </div>
+                <div class="input-row">
+                  <button type="button" id="btn-sb-sync" class="btn btn-nv btn-sm">Lưu &amp; Đồng bộ DB</button>
+                  <button type="button" id="btn-sb-push" class="btn btn-outline btn-sm">Ghi thử 1 mẫu</button>
+                  <button type="button" id="btn-share-link" class="btn btn-outline btn-sm">Tạo link chia sẻ nhóm</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="sen-esp-kv" class="kv-list"></div>
+          </div>
+
+          <div id="sen-generic-panel" hidden>
+            <div id="sen-units-grid" class="sensor-units-grid"></div>
+            <div id="sen-detail-kv" class="kv-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 3: Điều khiển -->
+    <section id="page-control" class="page-view" data-page="control" hidden>
+      <div class="wrap">
+        <div class="page-head">
+          <h1>Điều khiển</h1>
+          <span id="ctl-mode-pill" class="status-pill is-ok">Mô phỏng</span>
+        </div>
+
+        <div id="ctl-lock-banner" class="stale-banner is-err" role="status" hidden>
+          Hệ thống đang khóa an toàn — hoàn tất 2 bước mở khóa trước khi bật điện.
+        </div>
+
+        <div id="ctl-priority-bar" class="priority-bar is-p5" role="status" aria-live="polite">
+          <div class="priority-main">
+            <span id="ctl-prio-badge" class="prio-badge is-p5 mono">P5</span>
+            <strong id="ctl-prio-title">Bình thường / Standby</strong>
+            <span id="ctl-prio-reason" class="priority-reason">Vận hành bình thường · Sạc 100%, Quạt 25%</span>
+          </div>
+          <span class="priority-chain mono">P0 PCCC &gt; P1 Khóa/Lỗi &gt; P2 Duyệt sạc &gt; P3 Nhiệt/Khí &gt; P4 Thủ công &gt; P5 Mặc định</span>
+        </div>
+
+        <div id="ctl-pin-bar" class="pin-lock-bar" role="region" aria-label="Khóa PIN điều khiển nhóm" hidden>
+          <span id="ctl-pin-msg" class="mono">Chế độ xem công khai · Nhập mã PIN nhóm để mở khóa điều khiển</span>
+          <div class="pin-lock-actions">
+            <input id="ctl-pin-input" class="input mono" type="password" autocomplete="off" placeholder="Mã PIN nhóm">
+            <button type="button" id="btn-ctl-pin-unlock" class="btn btn-nv btn-sm">Mở khóa</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-section-head">
+            <h2>Điều khiển tổng</h2>
+            <span class="ctrl-section-sub">Toàn bãi &amp; khóa an toàn</span>
+          </div>
+          <div class="control-grid">
+            <div class="nv-panel ctrl-card">
+              <div class="ctrl-head">
+                <h3 id="ctl-gate-title">Barie cổng · D13</h3>
+                <span id="ctl-gate-val" class="ctrl-state mono">Đang đóng</span>
+              </div>
+              <div class="ctrl-actions">
+                <button type="button" id="btn-gate-open" class="btn btn-nv btn-sm">Mở barie</button>
+                <button type="button" id="btn-gate-close" class="btn btn-outline btn-sm">Đóng barie</button>
+              </div>
+            </div>
+
+            <div class="nv-panel ctrl-card">
+              <div class="ctrl-head">
+                <h3 id="ctl-relay-title">Relay tổng · D22</h3>
+                <span id="ctl-relay-val" class="ctrl-state mono is-nv">Đang bật</span>
+              </div>
+              <div class="ctrl-actions">
+                <button type="button" id="btn-relay-reset" class="btn btn-outline btn-sm">1. Xác nhận</button>
+                <button type="button" id="btn-relay-arm" class="btn btn-nv btn-sm">2. Bật điện</button>
+                <button type="button" id="btn-relay-trip" class="btn btn-danger btn-sm">Ngắt khẩn</button>
+              </div>
+            </div>
+
+            <div class="nv-panel ctrl-card">
+              <div class="ctrl-head">
+                <h3 id="ctl-fan-title">Quạt hút · D4</h3>
+                <span id="ctl-fan-val" class="ctrl-state mono is-nv">25% · Mặc định</span>
+              </div>
+              <div class="ctrl-actions" role="group" aria-label="Chọn 5 mức công suất quạt hút">
+                <button type="button" class="btn btn-outline btn-sm" data-fan-level="0" aria-pressed="false">0%</button>
+                <button type="button" class="btn btn-nv btn-sm" data-fan-level="25" aria-pressed="true">25%</button>
+                <button type="button" class="btn btn-outline btn-sm" data-fan-level="50" aria-pressed="false">50%</button>
+                <button type="button" class="btn btn-outline btn-sm" data-fan-level="75" aria-pressed="false">75%</button>
+                <button type="button" class="btn btn-outline btn-sm" data-fan-level="100" aria-pressed="false">100%</button>
+              </div>
+            </div>
+
+            <div class="nv-panel ctrl-card">
+              <div class="ctrl-head">
+                <h3 id="ctl-buzzer-title">Còi báo · D33</h3>
+                <span id="ctl-buzzer-val" class="ctrl-state mono">Tắt</span>
+              </div>
+              <div class="ctrl-actions">
+                <button type="button" id="btn-buzzer-toggle" class="btn btn-outline btn-sm">Bật còi</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-section-head">
+            <h2>Điều khiển từng trụ</h2>
+            <span id="ctl-pillars-summary" class="ctrl-section-sub mono">1/4 trụ cắm súng</span>
+          </div>
+          <div id="ctl-pillars-grid" class="pillars-grid" aria-label="Điều khiển từng trụ sạc A01 đến A04"></div>
+        </div>
+
+        <div id="ctl-note" class="fusion-note mono">
+          Lệnh điều khiển áp dụng cho mô hình thử nghiệm 5V · ESP32 thật hoạt động chế độ chỉ đọc khi nối USB/LAN.
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 4: An toàn -->
+    <section id="page-safety" class="page-view" data-page="safety" hidden>
+      <div class="wrap">
+        <div class="page-head">
+          <h1>An toàn</h1>
+          <div class="page-head-actions">
+            <button type="button" id="btn-saf-export-csv" class="btn btn-outline btn-sm">Xuất CSV</button>
+            <span id="saf-state-badge" class="status-pill is-ok">An toàn</span>
+          </div>
+        </div>
+
+        <div id="fsm-strip" class="fsm-strip" aria-label="6 trạng thái bảo vệ">
+          <div class="fsm-step fsm-neutral" data-fsm="STARTUP">
+            <span class="fsm-vi">Khởi động</span>
+            <span class="fsm-code">STARTUP</span>
+          </div>
+          <div class="fsm-step fsm-neutral" data-fsm="STOPPED">
+            <span class="fsm-vi">Đang chờ</span>
+            <span class="fsm-code">STOPPED</span>
+          </div>
+          <div class="fsm-step fsm-normal is-active" data-fsm="NORMAL">
+            <span class="fsm-vi">An toàn</span>
+            <span class="fsm-code">NORMAL</span>
+          </div>
+          <div class="fsm-step fsm-warn" data-fsm="WARNING">
+            <span class="fsm-vi">Cảnh báo</span>
+            <span class="fsm-code">WARNING</span>
+          </div>
+          <div class="fsm-step fsm-err" data-fsm="TRIPPED">
+            <span class="fsm-vi">Đã ngắt</span>
+            <span class="fsm-code">TRIPPED</span>
+          </div>
+          <div class="fsm-step fsm-err" data-fsm="FAULT">
+            <span class="fsm-vi">Lỗi cảm biến</span>
+            <span class="fsm-code">FAULT</span>
+          </div>
+        </div>
+
+        <div class="nv-panel priority-panel">
+          <div class="panel-bar">
+            <h2>Thứ tự ưu tiên xử lý (P0 → P5)</h2>
+            <span id="saf-prio-reason" class="panel-meta mono">P5 · Vận hành bình thường</span>
+          </div>
+          <div id="prio-strip" class="prio-strip" aria-label="6 tầng ưu tiên P0 đến P5">
+            <div class="prio-step is-p0" data-prio="P0">
+              <span class="prio-code mono">P0</span>
+              <span class="prio-name">PCCC Khẩn</span>
+            </div>
+            <div class="prio-step is-p1" data-prio="P1">
+              <span class="prio-code mono">P1</span>
+              <span class="prio-name">Khóa / Lỗi CB</span>
+            </div>
+            <div class="prio-step is-p2" data-prio="P2">
+              <span class="prio-code mono">P2</span>
+              <span class="prio-name">Cổng duyệt sạc</span>
+            </div>
+            <div class="prio-step is-p3" data-prio="P3">
+              <span class="prio-code mono">P3</span>
+              <span class="prio-name">Giảm tốc T°/Khí</span>
+            </div>
+            <div class="prio-step is-p4" data-prio="P4">
+              <span class="prio-code mono">P4</span>
+              <span class="prio-name">Lệnh thủ công</span>
+            </div>
+            <div class="prio-step is-p5 is-active" data-prio="P5">
+              <span class="prio-code mono">P5</span>
+              <span class="prio-name">Bình thường</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="nv-panel">
+          <div class="panel-bar">
+            <h2>Ngưỡng cài đặt &amp; Phản ứng</h2>
+            <span id="saf-recovery-hint" class="panel-meta mono">Hệ thống an toàn</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="threshold-table">
+              <thead>
+                <tr>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Ngưỡng</th>
+                  <th scope="col">Hành động tự động</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-rule="NORMAL" class="is-active-rule">
+                  <td>An toàn</td>
+                  <td class="mono">&lt; 40 °C · Khí &lt; 40%</td>
+                  <td>Relay D22 ON (4 nhánh LED báo sạc ON/OFF) · Quạt D4 mặc định 25% (0–100%) · Standby 0/4 xe ngắt Relay D22</td>
+                </tr>
+                <tr data-rule="WARNING">
+                  <td>Cảnh báo</td>
+                  <td class="mono">≥ 40 °C · Khí ≥ 40%</td>
+                  <td>Cảnh báo P3 · Quạt D4 tối thiểu 50% (≥ 50 °C / Khí ≥ 70%: 75%)</td>
+                </tr>
+                <tr data-rule="HOT">
+                  <td>Quá nhiệt / RoR</td>
+                  <td class="mono">≥ 60 °C · RoR ≥ 0,5 °C/s</td>
+                  <td>Ngắt Relay D22 &amp; 4 nhánh sạc · Mở Barie thoát hiểm (0°) · Quạt D4 100% &amp; còi D33</td>
+                </tr>
+                <tr data-rule="GAS">
+                  <td>Rò khí / cháy</td>
+                  <td class="mono">≥ 95% (≥ 3350 ADC)</td>
+                  <td>Ngắt Relay D22 &amp; 4 nhánh sạc · Mở Barie thoát hiểm (0°) · Quạt D4 100% &amp; còi D33</td>
+                </tr>
+                <tr data-rule="FAULT">
+                  <td>Lỗi cảm biến</td>
+                  <td class="mono">1–3 ô: khóa ô · 4/4 ô: nghiêm trọng</td>
+                  <td>Khóa riêng ô lỗi; 4/4 ô lỗi → ngắt Relay D22, còi D33 &amp; sửa chữa</td>
+                </tr>
+                <tr data-rule="RECOVERY">
+                  <td>Khôi phục</td>
+                  <td class="mono">&lt; 40 °C &amp; &lt; 40% · an toàn</td>
+                  <td>Cảm biến ổn định → Xác nhận (Reset) → Bật điện (Arm)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="saf-recovery-actions" class="recovery-steps">
+            <button type="button" id="saf-btn-reset" class="btn btn-outline">1. Xác nhận an toàn</button>
+            <button type="button" id="saf-btn-arm" class="btn btn-nv">2. Bật cấp điện</button>
+          </div>
+        </div>
+
+        <div class="safety-two-col">
+          <div class="nv-panel">
+            <div class="panel-bar">
+              <h2>Xe đang sạc</h2>
+              <span id="saf-charging-count" class="mono text-nv">1 xe</span>
+            </div>
+            <div id="saf-charging-list" class="charging-list"></div>
+          </div>
+
+          <div class="nv-panel">
+            <div class="panel-bar">
+              <h2>Theo dõi khí &amp; nhiệt</h2>
+              <span id="saf-gas-val" class="mono">Khí 12% · 29.4 °C</span>
+            </div>
+            <div class="meter-stack">
+              <div class="meter-block">
+                <div class="meter-head">
+                  <span class="meter-label">Khí MQ-135</span>
+                  <strong id="saf-gas-reading" class="meter-reading mono">12 %</strong>
+                </div>
+                <div class="gas-meter" aria-label="Mức khí MQ-135 hiện tại">
+                  <div id="saf-gas-bar" class="gas-meter-fill"></div>
+                  <span class="gas-mark m-reset">40%</span>
+                  <span class="gas-mark m-trip">95%</span>
+                </div>
+              </div>
+              <div class="meter-block">
+                <div class="meter-head">
+                  <span class="meter-label">Nhiệt độ</span>
+                  <strong id="saf-temp-reading" class="meter-reading mono">29.4 °C</strong>
+                </div>
+                <div class="gas-meter" aria-label="Mức nhiệt độ hiện tại">
+                  <div id="saf-temp-bar" class="gas-meter-fill"></div>
+                  <span class="gas-mark m-temp-warn">40°C</span>
+                  <span class="gas-mark m-temp-trip">60°C</span>
+                </div>
+              </div>
+            </div>
+            <canvas id="saf-sparkline" class="sparkline-canvas" width="520" height="108" role="img" aria-label="Biểu đồ nhiệt độ và khí"></canvas>
+          </div>
+        </div>
+
+        <div class="nv-panel">
+          <div class="panel-bar">
+            <h2>Cơ cấu chấp hành</h2>
+          </div>
+          <div class="actuator-strip">
+            <div class="act-tile">
+              <span id="act-relay-name" class="act-name">Relay D22</span>
+              <strong id="act-relay" class="act-val mono is-ok">Đang bật</strong>
+            </div>
+            <div class="act-tile">
+              <span class="act-name">Tải 5V</span>
+              <strong id="act-load" class="act-val mono is-ok">Đang cấp</strong>
+            </div>
+            <div class="act-tile">
+              <span id="act-fan-name" class="act-name">Quạt D4</span>
+              <strong id="act-fan" class="act-val mono is-ok">25%</strong>
+            </div>
+            <div class="act-tile">
+              <span id="act-buzzer-name" class="act-name">Còi D33</span>
+              <strong id="act-buzzer" class="act-val mono is-muted">Tắt</strong>
+            </div>
+            <div class="act-tile">
+              <span id="act-gate-name" class="act-name">Barie D13</span>
+              <strong id="act-gate" class="act-val mono is-muted">Đóng</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="saf-cloud-panel" class="nv-panel">
+          <div class="panel-bar">
+            <h2>Lịch sử Cloud (Supabase)</h2>
+            <div class="page-head-actions">
+              <span id="saf-cloud-meta" class="panel-meta mono">Chưa cấu hình Supabase</span>
+              <button type="button" id="btn-saf-sync-sb" class="btn btn-outline btn-sm">Làm mới DB</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="threshold-table cloud-log-table">
+              <thead>
+                <tr>
+                  <th scope="col">Thời gian</th>
+                  <th scope="col">Ô / Mạch</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Nhiệt · Khí · Siêu âm</th>
+                  <th scope="col">Quạt · Nguồn</th>
+                </tr>
+              </thead>
+              <tbody id="saf-cloud-tbody">
+                <tr>
+                  <td colspan="5" class="text-muted">Kết nối Supabase trong mục Cảm biến → Mạch ESP để xem &amp; lưu lịch sử 24/7.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 5: Lịch sử sạc riêng của User -->
+    <section id="page-history" class="page-view" data-page="history" hidden>
+      <div class="wrap">
+        <div class="page-head">
+          <div>
+            <h1 id="uh-page-title">Lịch sử sạc của tôi</h1>
+            <span id="uh-account-sub" class="uh-account-sub mono">--</span>
+          </div>
+          <div class="uh-head-actions">
+            <select id="uh-user-filter" class="input uh-filter-select" aria-label="Lọc theo người dùng" hidden>
+              <option value="ALL">Tất cả người dùng</option>
+            </select>
+            <select id="uh-slot-filter" class="input uh-filter-select" aria-label="Lọc theo ô sạc">
+              <option value="ALL">Tất cả ô (A01–A04)</option>
+              <option value="A01">Ô A01</option>
+              <option value="A02">Ô A02</option>
+              <option value="A03">Ô A03</option>
+              <option value="A04">Ô A04</option>
+            </select>
+            <button type="button" id="btn-uh-refresh" class="btn btn-outline btn-sm">Làm mới</button>
+          </div>
+        </div>
+
+        <div class="uh-kpi-grid" aria-label="Thống kê lịch sử sạc cá nhân">
+          <div class="kpi-chip">
+            <span class="kpi-label">Tổng phiên sạc</span>
+            <strong id="uh-total" class="kpi-val is-nv">0</strong>
+          </div>
+          <div class="kpi-chip">
+            <span class="kpi-label">Đang sạc</span>
+            <strong id="uh-active" class="kpi-val">0</strong>
+          </div>
+          <div class="kpi-chip">
+            <span class="kpi-label">Điện năng ước tính</span>
+            <strong id="uh-energy" class="kpi-val">0.00 kWh</strong>
+          </div>
+          <div class="kpi-chip">
+            <span class="kpi-label">Thời lượng TB</span>
+            <strong id="uh-avg-dur" class="kpi-val">0p</strong>
+          </div>
+        </div>
+
+        <div class="nv-panel">
+          <div class="panel-bar">
+            <h2 id="uh-panel-title">Danh sách phiên sạc riêng</h2>
+            <span id="uh-sync-pill" class="status-pill is-ok">Sẵn sàng</span>
+          </div>
+          <div id="uh-empty-box" class="uh-empty-box">
+            <p id="uh-empty-msg">Chưa có phiên sạc nào được ghi cho tài khoản này. Khi bạn đang đăng nhập và bấm <strong>Bắt đầu sạc</strong> tại trang <strong>Bãi đỗ</strong>, lịch sử sẽ tự động lưu riêng tại đây.</p>
+            <button type="button" id="btn-uh-go-parking" class="btn btn-nv btn-sm">Đi tới Bãi đỗ →</button>
+          </div>
+          <div id="uh-table-wrap" class="table-wrap" hidden>
+            <table class="data-table uh-table">
+              <thead>
+                <tr>
+                  <th id="uh-col-turn" hidden>Lần</th>
+                  <th>Thời gian</th>
+                  <th>Ô sạc</th>
+                  <th id="uh-col-soc">Mức pin</th>
+                  <th id="uh-col-dur">Thời lượng</th>
+                  <th id="uh-col-energy">Điện năng</th>
+                  <th id="uh-col-temp">Nhiệt max</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody id="uh-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="uh-slot-stats-panel" class="nv-panel uh-slot-stats-panel">
+          <div class="panel-bar">
+            <h2 id="uh-slot-stats-title">Thống kê lượt sử dụng từng ô (A01–A04)</h2>
+            <span id="uh-slot-stats-sub" class="status-pill is-ok">0 lượt</span>
+          </div>
+          <div id="uh-slot-stats-grid" class="uh-slot-stats-grid" aria-label="Thống kê lượt sử dụng từng ô sạc"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 6: Mô phỏng -->
+    <section id="page-simulate" class="page-view" data-page="simulate" hidden>
+      <div class="wrap">
+        <div class="page-head">
+          <div>
+            <h1>Mô phỏng</h1>
+            <span class="sim-page-sub mono">Chọn ô trên sơ đồ hoặc bảng điều khiển để thử kịch bản tức thì</span>
+          </div>
+          <button type="button" id="btn-sim-exit" class="btn btn-outline btn-sm">Thoát mô phỏng</button>
+        </div>
+
+        <div class="sim-layout">
+          <div class="nv-panel sim-preview-panel">
+            <div class="panel-bar">
+              <div class="sim-stage-title">
+                <h2>Xem trước trực tiếp</h2>
+                <span id="sim-target-pill" class="sim-target-pill mono">Mục tiêu: Ô 1 (A01)</span>
+              </div>
+              <span id="sim-status-tag" class="status-pill is-ok">Bình thường</span>
+            </div>
+            <div id="sim-pccc-banner" class="stale-banner is-err" role="alert" hidden>
+              CẢNH BÁO PCCC: NGUY CƠ CHÁY NỔ PIN EV — ĐÃ CẮT RELAY
+            </div>
+            <div id="sim-preview-grid" class="sim-preview-grid" aria-label="Xem trước 4 ô mô phỏng"></div>
+            <div id="sim-log-line" class="fusion-note mono">
+              Chọn ô và tình huống bên dưới để xem thay đổi tức thì.
+            </div>
+          </div>
+
+          <div class="sim-controls-grid">
+            <div class="nv-panel sim-controls-panel sim-card">
+              <div class="sim-block">
+                <div class="sim-block-head">
+                  <h2>Mô phỏng theo ô</h2>
+                  <span class="sim-block-sub mono">A01–A04</span>
+                </div>
+
+                <div class="sim-group">
+                  <span class="field-label">Chọn ô mô phỏng</span>
+                  <div class="seg-group" role="group" aria-label="Chọn ô mô phỏng">
+                    <button type="button" class="seg-btn" data-sim-slot="all" aria-pressed="false">Tất cả</button>
+                    <button type="button" class="seg-btn is-active" data-sim-slot="1" aria-pressed="true">Ô 1</button>
+                    <button type="button" class="seg-btn" data-sim-slot="2" aria-pressed="false">Ô 2</button>
+                    <button type="button" class="seg-btn" data-sim-slot="3" aria-pressed="false">Ô 3</button>
+                    <button type="button" class="seg-btn" data-sim-slot="4" aria-pressed="false">Ô 4</button>
+                  </div>
+                </div>
+
+                <div class="sim-group">
+                  <span class="field-label">1. Vị trí đỗ xe &amp; Trạng thái sạc</span>
+                  <div class="sim-btn-row-4">
+                    <button type="button" class="btn btn-outline btn-sm sim-muted" data-sim-align="EMPTY">Trống</button>
+                    <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-align="ALIGNED">Đỗ đúng</button>
+                    <button type="button" class="btn btn-outline btn-sm sim-warn" data-sim-align="TILTED">Đỗ chéo</button>
+                    <button type="button" class="btn btn-outline btn-sm sim-err" data-sim-align="MISALIGNED">Đỗ lệch</button>
+                  </div>
+                  <div class="sim-btn-row-2">
+                    <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-cable="CONNECTED">Cắm dây sạc</button>
+                    <button type="button" class="btn btn-outline btn-sm sim-muted" data-sim-cable="NONE">Rút dây sạc</button>
+                  </div>
+                </div>
+
+                <div class="sim-group">
+                  <span class="field-label">2. An toàn PCCC khi sạc</span>
+                  <div class="sim-btn-row-3">
+                    <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-thermal="NORMAL">Bình thường</button>
+                    <button type="button" class="btn btn-outline btn-sm sim-warn" data-sim-thermal="WARN">Cảnh báo T°</button>
+                    <button type="button" class="btn btn-outline btn-sm sim-err" data-sim-thermal="DANGER">Nguy cơ cháy</button>
+                  </div>
+                </div>
+
+                <div class="sim-group">
+                  <span class="field-label">3. Kết nối</span>
+                  <div class="sim-conn-list">
+                    <div class="sim-conn-row">
+                      <span class="sim-conn-name">Cảm biến HC-SR04</span>
+                      <div class="sim-conn-btns">
+                        <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-unit="ultra:ok">Bình thường</button>
+                        <button type="button" class="btn btn-outline btn-sm sim-err" data-sim-unit="ultra:fault">Lỗi cảm biến</button>
+                      </div>
+                    </div>
+                    <div class="sim-conn-row">
+                      <span class="sim-conn-name">Cảm biến nhiệt độ</span>
+                      <div class="sim-conn-btns">
+                        <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-unit="temp:ok">Bình thường</button>
+                        <button type="button" class="btn btn-outline btn-sm sim-err" data-sim-unit="temp:fault">Lỗi cảm biến</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="nv-panel sim-controls-panel sim-card">
+              <div class="sim-block sim-block-stretch">
+                <div class="sim-block-head">
+                  <h2>Mở rộng theo bãi</h2>
+                  <span class="sim-block-sub mono">Toàn bãi</span>
+                </div>
+
+                <div class="sim-group">
+                  <span class="field-label">1. An toàn PCCC cảm biến khí</span>
+                  <div class="sim-btn-row-3">
+                    <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-gas="NORMAL">Khí bình thường</button>
+                    <button type="button" class="btn btn-outline btn-sm sim-warn" data-sim-gas="WARN">Khí tăng (45%)</button>
+                    <button type="button" class="btn btn-outline btn-sm sim-err" data-sim-gas="DANGER">Cháy/Khí (96%)</button>
+                  </div>
+                  <button type="button" id="btn-sim-pccc" class="btn btn-pccc">BÁO ĐỘNG PCCC (CHÁY KHẨN CẤP)</button>
+                </div>
+
+                <div class="sim-group">
+                  <span class="field-label">2. Kết nối</span>
+                  <div class="sim-conn-list">
+                    <div class="sim-conn-row">
+                      <span class="sim-conn-name">Camera AI</span>
+                      <div class="sim-conn-btns sim-conn-btns-3">
+                        <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-lot="cam:ok">Bình thường</button>
+                        <button type="button" class="btn btn-outline btn-sm sim-warn" data-sim-lot="cam:occluded">Che camera</button>
+                        <button type="button" class="btn btn-outline btn-sm sim-err" data-sim-lot="cam:fault">Lỗi kết nối</button>
+                      </div>
+                    </div>
+                    <div class="sim-conn-row">
+                      <span id="sim-esp-name" class="sim-conn-name">ESP32</span>
+                      <div class="sim-conn-btns">
+                        <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-lot="esp:ok">Đã nối</button>
+                        <button type="button" class="btn btn-outline btn-sm sim-muted" data-sim-lot="esp:off">Chưa nối</button>
+                      </div>
+                    </div>
+                    <div class="sim-conn-row">
+                      <span class="sim-conn-name">Cảm biến khí</span>
+                      <div class="sim-conn-btns">
+                        <button type="button" class="btn btn-outline btn-sm sim-ok" data-sim-lot="gas:ok">Bình thường</button>
+                        <button type="button" class="btn btn-outline btn-sm sim-err" data-sim-lot="gas:fault">Lỗi cảm biến</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sim-group sim-io-group">
+                  <span class="field-label">3. Phản hồi hệ thống tức thì</span>
+                  <div class="sim-io-grid" aria-label="Trạng thái đầu ra tức thì">
+                    <div class="sim-io-tile">
+                      <span class="sim-io-k">Mức ưu tiên</span>
+                      <strong id="sim-io-prio" class="sim-io-v mono is-ok">P5</strong>
+                    </div>
+                    <div class="sim-io-tile">
+                      <span class="sim-io-k">Relay sạc</span>
+                      <strong id="sim-io-relay" class="sim-io-v mono is-ok">ĐÓNG</strong>
+                    </div>
+                    <div class="sim-io-tile">
+                      <span class="sim-io-k">Quạt hút</span>
+                      <strong id="sim-io-fan" class="sim-io-v mono">25%</strong>
+                    </div>
+                    <div class="sim-io-tile">
+                      <span class="sim-io-k">Khí MQ-135</span>
+                      <strong id="sim-io-gas" class="sim-io-v mono is-ok">12%</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="sim-notif-group" class="sim-group sim-notif-group" data-admin-only="true">
+                  <span class="field-label">4. Gửi thử thông báo Popup (Chỉ Admin)</span>
+                  <p class="sim-notif-note">Kiểm tra thẻ Pop-up nổi ngay trên màn hình &amp; thông báo gốc hệ điều hành theo ô mục tiêu đang chọn.</p>
+                  <div class="sim-btn-row-3">
+                    <button type="button" id="btn-sim-notif-warn" class="btn btn-outline btn-sm sim-warn" data-sim-notif="warn">Thử Popup cảnh báo</button>
+                    <button type="button" id="btn-sim-notif-err" class="btn btn-outline btn-sm sim-err" data-sim-notif="err">Thử Popup PCCC</button>
+                    <button type="button" id="btn-sim-notif-ok" class="btn btn-outline btn-sm sim-ok" data-sim-notif="ok">Thử Popup sạc đầy</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <div class="footer-brand" translate="no">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="12" height="12" focusable="false" aria-hidden="true">
+            <path d="M13.8 2L4.5 13.2h6.3L9.6 22l9.9-11.4h-6.4L13.8 2z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>SEPCS</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="auth-modal" class="auth-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+    <div class="auth-modal-card">
+      <div class="auth-modal-head">
+        <div>
+          <span class="about-eyebrow mono">SUPABASE AUTH · GUEST &lt; USER &lt; ADMIN</span>
+          <h2 id="auth-modal-title">Đăng nhập SEPCS</h2>
+        </div>
+        <button type="button" id="btn-auth-close" class="drawer-close-btn" aria-label="Đóng hộp thoại">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Signed-out view (Guest): Username + Password Sign In or Sign Up (User) -->
+      <div id="auth-guest-view">
+        <div class="auth-tabs" role="tablist" aria-label="Chọn đăng nhập hoặc đăng ký">
+          <button type="button" id="auth-tab-login" class="auth-tab is-active" data-auth-mode="login" role="tab" aria-selected="true">Đăng nhập</button>
+          <button type="button" id="auth-tab-signup" class="auth-tab" data-auth-mode="signup" role="tab" aria-selected="false">Đăng ký User</button>
+        </div>
+        <form id="auth-form" class="auth-form" autocomplete="on">
+          <div class="auth-field">
+            <label for="auth-email" class="field-label">Tên đăng nhập</label>
+            <input id="auth-email" class="input" type="text" required minlength="3" placeholder="vd: admin hoặc kien01" autocomplete="username">
+          </div>
+          <div class="auth-field">
+            <label for="auth-password" class="field-label">Mật khẩu</label>
+            <input id="auth-password" class="input" type="password" required minlength="6" placeholder="Nhập mật khẩu (≥ 6 ký tự)" autocomplete="current-password">
+          </div>
+          <div id="auth-msg" class="auth-msg" role="alert" hidden></div>
+          <button type="submit" id="btn-auth-submit" class="btn btn-nv auth-submit-btn">Đăng nhập</button>
+        </form>
+        <p class="auth-hint">
+          Chỉ cần <strong>Tên đăng nhập &amp; Mật khẩu</strong> (không bắt buộc email).<br>
+          <strong>User</strong>: mở tab <em>Lịch sử sạc riêng</em>, nhận <strong>Popup cảnh báo</strong> trên máy tính/điện thoại (liên kết Email là tùy chọn).<br>
+          <strong>Admin</strong>: tài khoản cấp quyền <code>admin</code> mở toàn bộ 8 trang quản trị.
+        </p>
+      </div>
+
+      <!-- Signed-in view (User or Admin): Profile + Desktop/Mobile Popup Notification + Optional Email Link -->
+      <div id="auth-account-view" hidden>
+        <div class="auth-account-box">
+          <div class="kv-row"><span>Tên đăng nhập</span><strong id="auth-acc-email" class="mono">--</strong></div>
+          <div class="kv-row"><span>Vai trò</span><strong id="auth-acc-role" class="status-pill is-ok">USER</strong></div>
+          <div class="kv-row"><span>Quyền truy cập</span><strong id="auth-acc-scope">4 trang (+ Lịch sử riêng) · Popup sự cố</strong></div>
+        </div>
+
+        <div class="auth-notify-box">
+          <div class="auth-notify-head">
+            <span class="auth-notify-title">Thông báo hệ thống (Windows / Điện thoại)</span>
+            <span id="auth-push-status" class="status-pill is-warn">Chưa cấp quyền</span>
+          </div>
+          <p class="auth-sub-note">Gửi thông báo gốc trực tiếp của máy tính &amp; điện thoại khi có PCCC, quá nhiệt, khí gas, đỗ lệch hoặc sạc đầy pin.</p>
+          <div class="auth-btn-pair">
+            <button type="button" id="btn-auth-enable-push" class="btn btn-nv btn-sm">Cho phép thông báo</button>
+          </div>
+        </div>
+
+        <div id="auth-email-link-box" class="auth-notify-box">
+          <div class="auth-notify-title">Liên kết Email nhận thông báo (Tùy chọn)</div>
+          <label class="auth-check-row">
+            <input id="auth-notify-email" type="checkbox">
+            <span>Gửi thêm cảnh báo sự cố qua Email (không bắt buộc)</span>
+          </label>
+          <div id="auth-alert-email-wrap" class="auth-field" hidden>
+            <label for="auth-alert-email" class="field-label">Email nhận thông báo</label>
+            <input id="auth-alert-email" class="input" type="email" placeholder="email_cua_ban@gmail.com" autocomplete="email">
+          </div>
+          <div class="auth-field">
+            <label for="auth-watched-slot" class="field-label">Ô xe theo dõi cảnh báo</label>
+            <select id="auth-watched-slot" class="input">
+              <option value="ALL">Tất cả 4 ô (A01 – A04)</option>
+              <option value="A01">Chỉ ô A01</option>
+              <option value="A02">Chỉ ô A02</option>
+              <option value="A03">Chỉ ô A03</option>
+              <option value="A04">Chỉ ô A04</option>
+            </select>
+          </div>
+          <div id="auth-prefs-msg" class="auth-msg" role="status" hidden></div>
+          <button type="button" id="btn-auth-save-prefs" class="btn btn-outline btn-sm auth-submit-btn">Lưu cài đặt</button>
+        </div>
+
+        <button type="button" id="btn-auth-logout" class="btn btn-outline auth-submit-btn">Đăng xuất về chế độ Guest</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Bell Center Popover -->
+  <div id="notif-popover" class="notif-popover" role="dialog" aria-label="Trung tâm thông báo Popup" hidden>
+    <div class="notif-pop-head">
+      <strong>Thông báo sự cố</strong>
+      <div class="notif-pop-actions">
+        <button type="button" id="btn-notif-clear" class="notif-link-btn">Xóa tất cả</button>
+        <button type="button" id="btn-notif-close" class="drawer-close-btn" aria-label="Đóng thông báo">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="notif-perm-bar">
+      <div class="notif-perm-copy">
+        <span class="notif-perm-title">Thông báo hệ thống (Windows / Điện thoại)</span>
+        <span id="notif-perm-state" class="notif-perm-sub">Chưa cấp quyền</span>
+      </div>
+      <div class="notif-perm-btns">
+        <button type="button" id="btn-notif-enable" class="btn btn-nv btn-sm">Cho phép</button>
+      </div>
+    </div>
+    <div id="notif-os-hint" class="notif-os-hint"></div>
+    <div id="notif-list" class="notif-list">
+      <div class="notif-empty">Chưa có thông báo sự cố nào trong phiên này.</div>
+    </div>
+  </div>
+
+  <!-- Floating Live Incident Popup Cards (works on Desktop + Mobile + iOS) -->
+  <div id="live-popup-stack" class="live-popup-stack" aria-live="assertive" aria-atomic="true"></div>
+
+  <div id="photo-zoom-modal" class="photo-zoom-modal" role="dialog" aria-modal="true" aria-label="Phóng to ảnh cảnh báo đỗ lệch" hidden>
+    <img id="photo-zoom-img" alt="Ảnh phóng to ô đỗ chưa đúng vạch">
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <!-- Back-End Layer: Config/State, Telemetry/Camera, Network/MQTT/Supabase, Auth/Notify/Safety -->
+  <script src="../back_end/config_state.js" defer></script>
+  <script src="../back_end/telemetry_camera.js" defer></script>
+  <script src="../back_end/network_mqtt_supabase.js" defer></script>
+  <script src="../back_end/auth_notify_safety.js" defer></script>
+
+  <!-- Front-End Layer: Charts/Navigation, Page Renderers, Events/Live Loops/Boot -->
+  <script src="./js/charts_nav.js" defer></script>
+  <script src="./js/pages_render.js" defer></script>
+  <script src="./js/events_boot.js" defer></script>
+</body>
+</html>

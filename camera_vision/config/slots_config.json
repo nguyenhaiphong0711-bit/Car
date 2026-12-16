@@ -1,0 +1,98 @@
+{
+    "Slot 1": {
+        "points": [
+            [
+                334,
+                286
+            ],
+            [
+                290,
+                576
+            ],
+            [
+                521,
+                600
+            ],
+            [
+                562,
+                302
+            ]
+        ],
+        "temp": 23.8,
+        "status": "STANDBY",
+        "occupied": false,
+        "alignment": "NONE"
+    },
+    "Slot 2": {
+        "points": [
+            [
+                609,
+                307
+            ],
+            [
+                570,
+                608
+            ],
+            [
+                826,
+                638
+            ],
+            [
+                859,
+                335
+            ]
+        ],
+        "temp": 23.7,
+        "status": "STANDBY",
+        "occupied": false,
+        "alignment": "NONE"
+    },
+    "Slot 3": {
+        "points": [
+            [
+                919,
+                341
+            ],
+            [
+                879,
+                646
+            ],
+            [
+                1133,
+                673
+            ],
+            [
+                1156,
+                374
+            ]
+        ],
+        "temp": 19.5,
+        "status": "STANDBY",
+        "occupied": false,
+        "alignment": "NONE"
+    },
+    "Slot 4": {
+        "points": [
+            [
+                1202,
+                380
+            ],
+            [
+                1181,
+                681
+            ],
+            [
+                1410,
+                703
+            ],
+            [
+                1426,
+                415
+            ]
+        ],
+        "temp": 22.1,
+        "status": "STANDBY",
+        "occupied": false,
+        "alignment": "NONE"
+    }
+}
