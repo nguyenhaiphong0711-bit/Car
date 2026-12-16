@@ -59,3 +59,6 @@ camera_vision/dataset/
 camera_vision/models/*.onnx
 camera_vision/models/*.pt
 camera_vision/config/*.local.json
+
+playwright-report/
+test-results/

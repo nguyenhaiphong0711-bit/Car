@@ -1,4 +1,52 @@
-import React,{useEffect,useState} from 'react';
-import {io} from 'socket.io-client';
-import {api,base,setSession} from '../services/api';
-export default function Login(){const [message,setMessage]=useState('');async function submit(e){e.preventDefault();try{const f=new FormData(e.currentTarget);setSession(await api('/auth/login',Object.fromEntries(f)));setMessage('Đã đăng nhập. Bạn có thể mở các trang lịch sử.');}catch(e){setMessage(e.message);}}return <><h1>Đăng nhập</h1><form className="panel" onSubmit={submit}><label>Email<input name="email" type="email" required autoComplete="username"/></label><label>Mật khẩu<input name="password" type="password" required autoComplete="current-password"/></label><button>Đăng nhập</button><button type="button" onClick={()=>{setSession(null);setMessage('Đã đăng xuất trên trình duyệt này.');}}>Đăng xuất</button><p role="status">{message}</p></form></>;}
+import React, { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { api, setSession } from "../services/api";
+export default function Login() {
+  const [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false);
+  const navigate = useNavigate(),
+    location = useLocation();
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      const credentials = Object.fromEntries(new FormData(event.currentTarget));
+      const result = await api("/auth/login", credentials);
+      setSession(result);
+      const { profile } = await api("/profile");
+      setSession({ ...result, profile });
+      navigate(location.state?.from || "/parking", { replace: true });
+    } catch (error) {
+      setSession(null);
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <h1>Đăng nhập</h1>
+      <p>Sử dụng tài khoản Supabase hiện có của bạn.</p>
+      <form className="panel" onSubmit={submit}>
+        <label>
+          Email
+          <input name="email" type="email" required autoComplete="username" />
+        </label>
+        <label>
+          Mật khẩu
+          <input
+            name="password"
+            type="password"
+            required
+            autoComplete="current-password"
+          />
+        </label>
+        <button disabled={busy}>
+          {busy ? "Đang đăng nhập…" : "Đăng nhập"}
+        </button>
+        <p role="alert">{message}</p>
+      </form>
+    </>
+  );
+}

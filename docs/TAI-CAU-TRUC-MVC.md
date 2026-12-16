@@ -1,31 +1,77 @@
-# Tái cấu trúc SEPCS sang React và Express
+# Tái cấu trúc SEPCS
 
-Bản triển khai đầu tiên bổ sung client/ và server/. Mã cũ vẫn có trong web_app/, cloud_hub/ và camera_vision/ để tiếp tục vận hành và đối chiếu.
+Ứng dụng mới nằm trong `client/` và `server/`. Web cũ ở `web_app/`, Python Hub ở `cloud_hub/`, Camera AI ở `camera_vision/`. Vercel và launcher tại thư mục gốc vẫn phục vụ web cũ.
 
-## Chạy phát triển
+## Cài đặt và cấu hình
 
-Từ thư mục gốc chạy npm install rồi npm run dev. React chạy cổng 5173, Express chạy cổng 3001. Node tự đọc cloud_hub/.env.local hiện có. Có thể ghi đè bằng server/.env theo mẫu. Không đưa key vào biến VITE_.
+Yêu cầu Node.js 20 trở lên. Chạy `npm ci` rồi `npm run dev`. React chạy tại http://127.0.0.1:5173 và API tại cổng 3001.
 
-Node kết nối Supabase qua SDK, sử dụng token người đăng nhập và chính sách RLS hiện có. Các trang lịch sử và lệnh điều khiển yêu cầu admin, xác minh role trong user_profiles phía server. Token giữ trong RAM trình duyệt, tải lại trang cần đăng nhập lại. Có refresh token khi phiên đang mở.
+Chép `server/.env.example` thành `server/.env`, điền `SUPABASE_URL` và `SUPABASE_KEY`. Node cũng đọc `cloud_hub/.env.local` nếu file riêng đó tồn tại. Biến môi trường hệ thống được ưu tiên, tiếp theo là `server/.env`, rồi cấu hình Hub. Không đặt key đặc quyền trong biến `VITE_`. Các API người dùng sử dụng JWT của chính người đăng nhập và chính sách RLS. Bản này không cần service-role key cho nghiệp vụ bãi đỗ.
 
-## MQTT và thiết bị
+## Cài dữ liệu bãi đỗ trên Supabase
 
-Mặc định MQTT_ENABLED=false để chạy thử giao diện mà chưa gửi lệnh hoặc mở kết nối thiết bị. Để kết nối thật đặt MQTT_ENABLED=true cùng MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASS, MQTT_PREFIX trong server/.env. Không vô hiệu hóa TLS. Node chỉ subscribe status và lwt, không ghi telemetry để tránh trùng với Python Hub. Dữ liệu quá 15 giây được đánh dấu offline. Lệnh trả HTTP 202 PUBLISHED chỉ thể hiện broker nhận lệnh. Firmware hiện chưa có ACK theo commandId nên chưa xác nhận được từng lệnh. Kiểm tra kết quả qua telemetry.
+Nếu dùng database gốc đã hoạt động, giữ nguyên các bảng hiện có. Nếu khởi tạo dự án Supabase mới, chạy `cloud_hub/supabase_schema.sql` rồi `cloud_hub/supabase_auth_roles.sql` để tạo bảng lịch sử và hồ sơ. Sau đó mở Supabase SQL Editor bằng tài khoản có quyền sửa schema và chạy toàn bộ `server/database/migrations/001_parking.sql`.
 
-## Python
+Migration thêm bốn bảng `sepcs_parking_slots`, `sepcs_parking_sessions`, `sepcs_device_commands`, `sepcs_parking_requests`. Có thể chạy lại migration này. Các bảng telemetry và phiên sạc cũ không bị sửa. RLS giới hạn người dùng đọc phiên, lệnh và mã yêu cầu của chính mình. Bảng slot không được ghi trực tiếp từ client. Các function kiểm tra `auth.uid()`, dùng khóa transaction để xử lý tranh chấp và cùng mã yêu cầu chỉ tạo một kết quả.
 
-Tiếp tục chạy Python Camera và Cloud Hub bằng lệnh cũ. Camera giữ UDP với ESP32. Node cung cấp GET /api/camera/health và /api/camera/slots chuyển tiếp tới Python Hub. Ảnh vẫn đi tới Python Hub theo cấu hình cũ. Không đổi endpoint của Camera sang Node ở giai đoạn này. Các nghiệp vụ crop, inference, snapshot và email trong Hub tiếp tục do Python xử lý.
+Migration đã được kiểm thử trên PostgreSQL chạy cục bộ qua PGlite, gồm chạy lại migration, quyền sở hữu, RLS, đặt chỗ trùng, yêu cầu lặp, hết hạn giữ chỗ và claim lệnh một lần. Chưa được áp dụng vào Supabase thật vì môi trường hiện không có kết nối quản trị SQL. Khi thiếu migration, API bãi đỗ trả 503 và thông báo cụ thể.
 
-## API mới
+## Tính năng mới
 
-GET /api/health và /api/state công khai. POST /api/auth/login, /api/auth/refresh dùng Supabase Auth. GET /api/auth/me yêu cầu Bearer token. GET /api/telemetry, /api/sessions, /api/safety yêu cầu admin. POST /api/control yêu cầu admin và chỉ nhận emergency/reset/arm hoặc slotId + pillarState CHARGING/STOP. Socket.IO phát device:state công khai cùng dữ liệu thiết bị công khai tại /api/state. Không phát lịch sử hoặc dữ liệu tài khoản qua socket.
+Người dùng đăng nhập có thể đặt chỗ trong 5 phút, hủy đặt chỗ, mở phiên và yêu cầu sạc, gửi yêu cầu dừng, kết thúc phiên sau khi xe rời ô, xem phiên và lệnh của mình, sửa họ tên và tùy chọn email. Mỗi người chỉ giữ một phiên đang mở hoặc một đặt chỗ còn hạn. Profile không nhận trường role để người dùng tự nâng quyền.
 
-## Chưa chuyển trong bản này
+Admin có lịch sử cảm biến, biểu đồ nhiệt độ theo từng ô, lịch sử phiên sạc cũ, cảnh báo, trạng thái Camera Python và điều khiển thiết bị. API admin xác minh role từ bảng hồ sơ. Các nút quản trị cũng được ẩn và route được chặn trong React.
 
-Đăng ký và khôi phục mật khẩu; đặt/hủy chỗ; quản lý hồ sơ; lịch sử cá nhân; bản đồ; biểu đồ; cấu hình camera; thông báo PWA và email; lưu ảnh; tự tạo và kết thúc phiên sạc theo telemetry; quản lý đa bãi; rate limit đăng nhập. Dashboard mới có 4 ô, trạng thái thực, lịch sử cảm biến/phiên sạc/cảnh báo, đăng nhập và gửi lệnh admin. Giao diện cũ còn nguyên để đối chiếu chức năng.
+Thông tin phiên mới chỉ ghi nhận yêu cầu sử dụng ô đỗ. `requested_at` là thời điểm người dùng gửi yêu cầu. Thông tin này được lưu riêng với `charging_sessions` cũ để tránh ghi đè hoặc ghi trùng khi Python Hub vẫn hoạt động. Mức pin mục tiêu được lưu trong hồ sơ. Phần cứng hiện chưa đo SOC nên chức năng tự ngắt theo phần trăm pin chưa được triển khai. Trạng thái thực tế và công suất sạc được lấy từ telemetry.
 
-Chưa thay vercel.json và launcher vì chúng đang chạy ứng dụng cũ. Triển khai React mới bằng root client, build npm run build, output dist. Cấu hình rewrite SPA và reverse proxy cho /api và /socket.io hoặc đặt VITE_API_URL tới Node. Node cần tiến trình chạy liên tục và CLIENT_ORIGIN tương ứng. Tập tin docker-compose chưa được thêm vì chưa đóng gói đầy đủ các dịch vụ.
+## API
+
+| Method | Path | Quyền | Công dụng |
+| --- | --- | --- | --- |
+| GET | /api/health | Công khai | Cấu hình và trạng thái kết nối |
+| GET | /api/state | Công khai | Telemetry gần nhất và độ mới |
+| POST | /api/auth/login | Công khai, có giới hạn tần suất | Đăng nhập Supabase |
+| POST | /api/auth/refresh | Công khai, có giới hạn tần suất | Làm mới token |
+| GET | /api/auth/me | Đăng nhập | Danh tính từ Supabase Auth |
+| GET, PATCH | /api/profile | Đăng nhập | Đọc và sửa hồ sơ của mình |
+| GET | /api/parking/bootstrap | Đăng nhập | Slot, phiên và lệnh cá nhân |
+| POST | /api/parking/reserve | Đăng nhập | Giữ chỗ 5 phút |
+| POST | /api/parking/cancel-reservation | Chủ đặt chỗ | Hủy giữ chỗ |
+| POST | /api/parking/start-session | Đăng nhập | Mở phiên và yêu cầu sạc |
+| POST | /api/parking/stop-charge | Chủ phiên | Yêu cầu dừng sạc |
+| POST | /api/parking/finish-session | Chủ phiên | Đóng phiên sau khi xe rời ô |
+| GET | /api/telemetry, /api/sessions, /api/safety | Admin | Lịch sử hệ thống cũ |
+| POST | /api/control | Admin | Điều khiển phần cứng |
+| GET | /api/camera/health, /api/camera/slots | Admin | Trạng thái Python Hub |
+
+Các request thay đổi bãi đỗ nhận `slotId`, `requestId` UUID và `targetSoc` số nguyên từ 1 đến 100, mặc định 80. Dùng lại cùng `requestId` khi chưa rõ kết quả. Cùng mã nhưng khác nội dung trả 409. Backend giữ kết quả yêu cầu trong database. Trình duyệt giữ mã yêu cầu trong sessionStorage, còn access/refresh token chỉ ở RAM và tải lại trang cần đăng nhập lại. Các yêu cầu hết hạn đồng thời dùng chung một lần refresh.
+
+## MQTT và lệnh thiết bị
+
+Mặc định `MQTT_ENABLED=false`. Điền thông tin MQTT từ cấu hình gốc và bật biến này để dùng thiết bị thật. Cũng hỗ trợ các tên cũ `EMQX_HOST`, `EMQX_PORT`, `EMQX_USER`, `EMQX_PASS`, `SEPCS_TOPIC_PREFIX`. TLS được giữ nguyên.
+
+Node subscribe status và lwt. Không có dữ liệu, dữ liệu quá 15 giây, thiếu một trong bốn ô hoặc bản tin retained sẽ không được dùng để duyệt điều khiển. Bắt đầu sạc yêu cầu trạng thái an toàn, camera rõ hình, xe đúng vạch, súng kết nối và cảm biến hợp lệ. Chế độ camera mất kết nối của firmware cũ vẫn tồn tại ở thiết bị. API mới yêu cầu camera trực tuyến cho một yêu cầu sạc mới.
+
+Lệnh bãi đỗ được ghi vào database trước, sau đó claim sang SENDING rồi gửi MQTT. PUBLISHED thể hiện broker xác nhận nhận bản tin. Firmware chưa có ACK gắn commandId, vì vậy giao diện hiển thị trạng thái sạc riêng từ telemetry. Nếu MQTT hoặc ghi nhận kết quả gặp lỗi, lệnh có thể ở UNKNOWN hoặc SENDING. Gửi lại cùng mã yêu cầu sẽ đọc trạng thái bền vững và không tự phát lệnh lần nữa. Lệnh QUEUED/SENDING còn tồn tại sẽ chặn việc kết thúc phiên. Trong trường hợp tiến trình dừng giữa các bước, admin cần đối chiếu trạng thái thiết bị và xử lý bản ghi trong database. Chưa có công cụ khôi phục các lệnh treo trong UI.
+
+Chạy một tiến trình backend chịu trách nhiệm gửi lệnh cho bãi lot1. Khóa trong Node tuần tự hóa thao tác của một ô ở tiến trình đó, còn khóa PostgreSQL và index bảo vệ quyền giữ ô. Chưa hỗ trợ điều phối nhiều backend gửi lệnh, nhiều bãi hoặc ACK và thứ tự lệnh ở firmware. MQTT QoS 1 có thể chuyển lại bản tin, nên không coi cơ chế chống lặp ở ứng dụng là bảo đảm exactly-once ở phần cứng.
+
+## Python và phần cứng
+
+Tiếp tục chạy Camera và Hub theo hướng dẫn cũ. Camera trao đổi trực tiếp với ESP32 qua UDP. Ảnh và email tiếp tục qua Hub, Node chỉ chuyển tiếp các API đọc trạng thái. Không đổi URL nhận ảnh trong Camera sang Node. Chép model từ gói gốc vào `camera_vision/models`. Cấu hình riêng và mật khẩu không nằm trong Git.
+
+## Chạy production
+
+Chạy `npm ci`, `npm run build`, `npm start` ở thư mục gốc. Express sẽ phục vụ React đã build, API và Socket.IO trên cùng cổng 3001. Đặt CLIENT_ORIGIN tương ứng tên miền thật và dùng reverse proxy HTTPS.
+
+Có thể deploy riêng React trên Vercel với Root Directory `client`. Đặt `VITE_API_URL` tới Node backend qua HTTPS và đặt `CLIENT_ORIGIN` trên backend tương ứng domain React. Cấu hình SPA nằm tại `client/vercel.json`. Backend vẫn cần tiến trình chạy liên tục. Python Camera phải chạy ở máy có quyền truy cập camera và mạng LAN của ESP32.
 
 ## Kiểm tra
 
-npm test kiểm tra endpoint, yêu cầu xác thực, trạng thái chưa có dữ liệu và dữ liệu quá hạn. npm run build biên dịch React. npm run check và npm run check:hub kiểm tra cú pháp ứng dụng cũ. Chưa thử đăng nhập Supabase thật, gửi lệnh thiết bị hoặc camera thật.
+`npm test` chạy kiểm thử API, nghiệp vụ và PostgreSQL/RLS qua PGlite. `npm run build` build React. `npm run check` và `npm run check:hub` kiểm tra cú pháp ứng dụng cũ. `npx playwright install chromium --only-shell` rồi `npm run test:e2e` chạy Chromium với API giả lập để kiểm tra luồng người dùng. Có thể đặt PLAYWRIGHT_CHROMIUM_EXECUTABLE tới Chromium đã cài.
+
+Kiểm thử trình duyệt không thay thế kiểm thử với Supabase, Camera và MQTT thật. CI đã được cấu hình chạy các bước trên khi push hoặc pull request.
+
+## Phần tiếp theo
+
+Đăng ký, khôi phục mật khẩu, bản đồ, thông báo PWA, chuyển email và lưu ảnh sang Node, đồng bộ thời gian sạc/điện năng thực, giao diện quản lý tài khoản và công cụ khôi phục lệnh treo còn cần triển khai. Sau khi đối chiếu đầy đủ với hệ thống thật mới chuyển launcher mặc định và thay cấu hình deploy gốc sang ứng dụng mới.

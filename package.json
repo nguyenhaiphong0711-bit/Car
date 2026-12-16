@@ -14,7 +14,8 @@
     "dev": "concurrently -k \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
     "start": "npm start -w server",
-    "test": "npm test -w server"
+    "test": "npm test -w server",
+    "test:e2e": "npm run test:e2e -w client"
   },
   "workspaces": [
     "client",

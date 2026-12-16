@@ -21,3 +21,9 @@ Xem `docs/TAI-CAU-TRUC-MVC.md` để biết API và phần việc còn lại. Th
 ## Dữ liệu ngoài Git
 
 Dataset, trọng số AI (.onnx, .pt), tài liệu Office/PDF và file EXE được giữ trong gói dự án gốc. Chép model vào `camera_vision/models` để chạy AI. Các giá trị đăng nhập nhúng trong mã cũ đã được thay bằng giá trị cấu hình trống hoặc mẫu trước khi đưa lên repository công khai.
+
+## Bãi đỗ và phiên cá nhân
+
+Đã bổ sung đặt/hủy chỗ, yêu cầu sạc và dừng, kết thúc phiên, lịch sử lệnh cá nhân, sửa hồ sơ và biểu đồ nhiệt độ. Chạy migration `server/database/migrations/001_parking.sql` trên Supabase trước khi dùng nghiệp vụ mới. Migration đã được thử trên PostgreSQL cục bộ, chưa áp dụng vào database trực tuyến.
+
+Sau `npm run build`, lệnh `npm start` phục vụ cả React và API trên cổng 3001. Xem hướng dẫn tái cấu trúc để biết giới hạn ACK thiết bị, SOC, lệnh chưa rõ kết quả và kế hoạch chuyển tiếp.
