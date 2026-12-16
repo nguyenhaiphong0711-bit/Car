@@ -76,3 +76,9 @@ Migration 007 đưa quyền đọc trực tiếp các bảng lịch sử về ad
 ## Phản hồi trên giao diện
 
 Đăng ký và đăng nhập hiển thị thông báo Notyf. Form đăng ký dùng chung schema Joi với backend, báo đang xử lý và chặn gửi trùng. Kết quả cần xác nhận email được hiển thị ngay trong form. Nếu backend cấp phiên trực tiếp, thông báo thành công vẫn hiện sau khi chuyển trang. Lỗi API, mất kết nối hoặc chờ quá 20 giây được thông báo; form giữ dữ liệu để sửa hoặc thử lại.
+
+## Tên đăng nhập không cần dấu @
+
+Đăng ký và đăng nhập nhận email thật hoặc tên 3–32 ký tự không dấu, gồm chữ, số, dấu chấm, gạch dưới và gạch ngang. Tên được chuẩn hóa chữ thường và ánh xạ nội bộ theo quy ước `ten@sepcs.vn` của bản gốc để tương thích tài khoản cũ. Namespace này dành cho tài khoản tên đăng nhập, không dùng làm email nhận thư.
+
+Đăng ký bằng tên đăng nhập kiểm tra Supabase cho phép tạo tài khoản không cần xác nhận email trước khi tạo người dùng. Nếu chưa cho phép, API báo lỗi và người dùng có thể dùng email thật. Tài khoản chỉ có tên đăng nhập không dùng luồng khôi phục bằng email; cần quản trị viên xử lý đặt lại mật khẩu. Các trường email nhận cảnh báo vẫn kiểm tra định dạng email.

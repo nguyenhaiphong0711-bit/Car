@@ -33,8 +33,14 @@ export default function Login() {
       <p>Đăng nhập để quản lý ô đỗ và phiên sạc của bạn.</p>
       <form className="panel" onSubmit={submit}>
         <label>
-          Email
-          <input name="email" type="email" required autoComplete="username" />
+          Tên đăng nhập hoặc Email
+          <input
+            name="email"
+            type="text"
+            required
+            autoComplete="username"
+            maxLength="254"
+          />
         </label>
         <label>
           Mật khẩu

@@ -1,15 +1,13 @@
 import Joi from "joi";
-export const email = Joi.string()
-  .trim()
-  .email({ tlds: { allow: false } })
-  .max(254);
+import { email, loginIdentity } from "./identity.js";
+export { email } from "./identity.js";
 const newPassword = Joi.string().min(6).max(128);
 export const loginSchema = Joi.object({
-  email: email.required(),
+  email: loginIdentity.required(),
   password: Joi.string().min(1).max(128).required(),
 });
 export const signupSchema = Joi.object({
-  email: email.required(),
+  email: loginIdentity.required(),
   password: newPassword.required(),
   full_name: Joi.string().trim().min(1).max(120).required(),
   confirm_password: Joi.string()

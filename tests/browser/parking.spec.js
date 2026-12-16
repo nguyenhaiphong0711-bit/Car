@@ -82,7 +82,9 @@ async function setup(page, role = "user") {
 }
 async function login(page) {
   await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page
+    .getByLabel("Tên đăng nhập hoặc Email", { exact: true })
+    .fill(user.email);
   await page.getByLabel("Mật khẩu").fill("example-password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL("/parking");
@@ -199,7 +201,9 @@ test("signup submits matching password confirmation and shows email message", as
   });
   await page.goto("/signup");
   await page.getByLabel("Họ và tên").fill("Nguyễn Văn A");
-  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page
+    .getByLabel("Tên đăng nhập hoặc Email", { exact: true })
+    .fill(user.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("password123");
   await page
     .getByLabel("Nhập lại mật khẩu", { exact: true })
@@ -692,7 +696,9 @@ test("simulation stays local and never sends a physical command", async ({
 async function fillSignup(page, confirmation = "password123") {
   await page.goto("/signup");
   await page.getByLabel("Họ và tên").fill("Nguyễn Văn A");
-  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page
+    .getByLabel("Tên đăng nhập hoặc Email", { exact: true })
+    .fill(user.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("password123");
   await page
     .getByLabel("Nhập lại mật khẩu", { exact: true })
@@ -747,9 +753,9 @@ test("signup reports validation and server failure without losing fields", async
   await expect(page.locator(".notyf__toast--error").last()).toContainText(
     "Chưa cấu hình khóa JWT",
   );
-  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(
-    user.email,
-  );
+  await expect(
+    page.getByLabel("Tên đăng nhập hoặc Email", { exact: true }),
+  ).toHaveValue(user.email);
   await expect(
     page.getByRole("button", { name: "Đăng ký", exact: true }),
   ).toBeEnabled();
@@ -844,4 +850,35 @@ test("signup auto-login keeps its success toast after navigation", async ({
   await expect(page.locator(".notyf__toast--success")).toContainText(
     "Đăng ký thành công",
   );
+});
+
+test("signup and login accept a username without @", async ({ page }) => {
+  await setup(page);
+  let signup, login;
+  await page.route("**/api/auth/signup", (r) => {
+    signup = r.request().postDataJSON();
+    return r.fulfill({
+      status: 201,
+      json: { message: "Đã tiếp nhận đăng ký." },
+    });
+  });
+  await fillSignup(page);
+  await page
+    .getByLabel("Tên đăng nhập hoặc Email", { exact: true })
+    .fill("admin");
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(page.locator(".notyf__toast--success")).toBeVisible();
+  expect(signup.email).toBe("admin");
+  await page.route("**/api/auth/login", (r) => {
+    login = r.request().postDataJSON();
+    return r.fulfill({ json: { access_token: "test-token", user } });
+  });
+  await page.goto("/login");
+  await page
+    .getByLabel("Tên đăng nhập hoặc Email", { exact: true })
+    .fill("admin");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("password123");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL("/parking");
+  expect(login.email).toBe("admin");
 });

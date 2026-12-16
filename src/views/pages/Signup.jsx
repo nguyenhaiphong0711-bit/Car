@@ -86,8 +86,14 @@ export default function Signup() {
           />
         </label>
         <label>
-          Email
-          <input name="email" type="email" required autoComplete="email" />
+          Tên đăng nhập hoặc Email
+          <input
+            name="email"
+            type="text"
+            required
+            autoComplete="username"
+            maxLength="254"
+          />
         </label>
         <label>
           Mật khẩu
