@@ -882,3 +882,25 @@ test("signup and login accept a username without @", async ({ page }) => {
   await expect(page).toHaveURL("/parking");
   expect(login.email).toBe("admin");
 });
+
+test("repeated signup reports a verified existing-account login", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/api/auth/signup", (r) =>
+    r.fulfill({
+      json: {
+        access_token: "node-token",
+        user,
+        message:
+          "Tài khoản đã tồn tại. Bạn đã được đăng nhập bằng mật khẩu vừa xác thực.",
+      },
+    }),
+  );
+  await fillSignup(page);
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(page).toHaveURL("/parking");
+  await expect(page.locator(".notyf__toast--success")).toContainText(
+    "Tài khoản đã tồn tại",
+  );
+});

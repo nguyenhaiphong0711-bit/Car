@@ -82,3 +82,9 @@ Migration 007 đưa quyền đọc trực tiếp các bảng lịch sử về ad
 Đăng ký và đăng nhập nhận email thật hoặc tên 3–32 ký tự không dấu, gồm chữ, số, dấu chấm, gạch dưới và gạch ngang. Tên được chuẩn hóa chữ thường và ánh xạ nội bộ theo quy ước `ten@sepcs.vn` của bản gốc để tương thích tài khoản cũ. Namespace này dành cho tài khoản tên đăng nhập, không dùng làm email nhận thư.
 
 Đăng ký bằng tên đăng nhập kiểm tra Supabase cho phép tạo tài khoản không cần xác nhận email trước khi tạo người dùng. Nếu chưa cho phép, API báo lỗi và người dùng có thể dùng email thật. Tài khoản chỉ có tên đăng nhập không dùng luồng khôi phục bằng email; cần quản trị viên xử lý đặt lại mật khẩu. Các trường email nhận cảnh báo vẫn kiểm tra định dạng email.
+
+## Đăng ký lại sau lỗi mở phiên
+
+Supabase có thể tạo tài khoản thành công trước khi Node ghi được phiên JWT. Nếu đăng ký lại trả mã tài khoản đã tồn tại, Node thử xác thực chính mật khẩu vừa nhập qua Supabase rồi mới cấp phiên; không đổi mật khẩu hoặc ghi đè hồ sơ cũ. Sai mật khẩu không được cấp cookie hoặc JWT. Nếu lưu phiên thất bại, API trả SESSION_SETUP_FAILED kèm hướng dẫn lỗi thay vì nói không tạo được tài khoản.
+
+Các lỗi provider được ánh xạ thành thông báo theo nhóm: EMAIL_NOT_CONFIRMED, EMAIL_RATE_LIMIT, WEAK_PASSWORD, SIGNUP_DISABLED, AUTH_DATABASE_ERROR và AUTH_PROVIDER_CONFIG. Không trả nguyên văn lỗi provider có thể chứa thông tin kết nối. Kiểm thử tự động dùng provider giả lập, cần xác minh thêm trên database thật khi có quyền truy cập phù hợp.

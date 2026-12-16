@@ -46,7 +46,9 @@ export default function Signup() {
           return;
         }
         setSession({ ...result, profile });
-        notify.success("Đăng ký thành công. Bạn đã được đăng nhập.");
+        notify.success(
+          result.message || "Đăng ký thành công. Bạn đã được đăng nhập.",
+        );
         navigate("/parking");
       } else {
         const message =

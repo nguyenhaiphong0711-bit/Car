@@ -1,3 +1,4 @@
+import { authFailure } from "../services/authErrorService.js";
 import { jwtSessionModel } from "../models/jwtSessionModel.js";
 import { userModel } from "../models/userModel.js";
 import { authService } from "../services/authService.js";
@@ -11,26 +12,65 @@ function sendSession(res, result, status = 200) {
   setRefreshCookie(res, result.refreshToken, result.sessionExpires);
   return res.status(status).json(result.body);
 }
+function providerFailure(res, error, operation) {
+  const failure = authFailure(error, operation);
+  return res
+    .status(failure.status)
+    .json({ error: failure.message, code: failure.code });
+}
 export async function login(req, res) {
   authService.ensureConfigured();
   assertCookieConfigured();
   const { data, error } = await userModel.signIn(req.body);
   if (error || !data?.session)
-    return res.status(401).json({ error: "Thông tin đăng nhập không hợp lệ" });
+    return providerFailure(
+      res,
+      error || { code: "invalid_credentials" },
+      "login",
+    );
   return sendSession(res, await authService.issue(data));
 }
 export async function signup(req, res) {
   authService.ensureConfigured();
   assertCookieConfigured();
-  const { data, error } = await userModel.signup(req.body);
-  if (error)
-    return res.status(400).json({
-      error: "Không tạo được tài khoản. Kiểm tra thông tin hoặc thử lại sau.",
+  let { data, error } = await userModel.signup(req.body);
+  let resumed = false;
+  if (error && ["user_already_exists", "email_exists"].includes(error.code)) {
+    // A previous signup can create the account before Node session storage fails.
+    // Resume only after the provider verifies this account's current password.
+    const existing = await userModel.signIn({
+      email: req.body.email,
+      password: req.body.password,
     });
-  if (data.session) return sendSession(res, await authService.issue(data), 201);
-  res.status(201).json({
-    message: "Nếu thông tin hợp lệ, bạn sẽ nhận được email xác nhận tài khoản.",
-  });
+    if (existing.error || !existing.data?.session)
+      return providerFailure(res, existing.error || error, "login");
+    data = existing.data;
+    error = null;
+    resumed = true;
+  }
+  if (error) return providerFailure(res, error, "signup");
+  if (data?.session) {
+    try {
+      const result = await authService.issue(data);
+      if (resumed)
+        result.body.message =
+          "Tài khoản đã tồn tại. Bạn đã được đăng nhập bằng mật khẩu vừa xác thực.";
+      return sendSession(res, result, resumed ? 200 : 201);
+    } catch (error) {
+      return res.status(error.status || 503).json({
+        error:
+          "Tài khoản đã được tạo hoặc xác thực, nhưng chưa mở được phiên đăng nhập. " +
+          (error.status ? error.message : "Vui lòng liên hệ quản trị viên."),
+        code: "SESSION_SETUP_FAILED",
+      });
+    }
+  }
+  res
+    .status(201)
+    .json({
+      message:
+        "Nếu thông tin hợp lệ, bạn sẽ nhận được email xác nhận tài khoản.",
+    });
 }
 export async function refresh(req, res) {
   if (!req.cookies?.[refreshCookieName]) {
