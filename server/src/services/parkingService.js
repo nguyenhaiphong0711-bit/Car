@@ -21,21 +21,28 @@ export function assertDeviceAction(action, slotId, snapshot) {
   const p = snapshot.payload;
   if (
     p.latched !== false ||
-    !["NORMAL", "WARNING"].includes(p.state) ||
-    ["P0", "P1"].includes(p.priorityLevel)
+    !["NORMAL", "WARNING", "FAULT"].includes(p.state) ||
+    p.priorityLevel === "P0"
   )
     fail(409, "Thiết bị đang khóa an toàn hoặc chưa có đủ trạng thái an toàn");
   if (!slot.occupied || !["PARKED", "CHARGING"].includes(slot.status))
     fail(409, "Chưa xác nhận có xe tại ô");
-  if (
-    p.camFusion !== true ||
-    p.camOccluded !== false ||
-    slot.alignment !== "ALIGNED" ||
-    slot.cable !== "CONNECTED"
-  )
-    fail(409, "Cần camera trực tuyến, xe đúng vạch và súng sạc đã kết nối");
-  if (slot.tempOk !== true || slot.ultraOk !== true)
-    fail(409, "Cảm biến ô đỗ chưa sẵn sàng");
+  if (typeof p.camFusion !== "boolean")
+    fail(409, "Chưa có trạng thái kết hợp camera từ thiết bị");
+  if (p.camFusion) {
+    if (p.camOccluded === true && slot.status !== "CHARGING")
+      fail(409, "Camera bị che, thiết bị đang chặn yêu cầu sạc mới");
+    if (
+      p.camOccluded !== true &&
+      (p.camOccluded !== false ||
+        slot.alignment !== "ALIGNED" ||
+        slot.cable !== "CONNECTED")
+    )
+      fail(409, "Xe cần đúng vạch và súng sạc đã kết nối");
+  } else if (slot.ultraOk !== true) {
+    fail(409, "Cảm biến xác nhận xe chưa sẵn sàng cho chế độ độc lập");
+  }
+  if (slot.tempOk !== true) fail(409, "Cảm biến nhiệt độ ô đỗ chưa sẵn sàng");
 }
 // Serialize operations for one slot within this backend. Database row locks protect claims across processes.
 export function createParkingService(mqtt, makeRepository = parkingRepository) {

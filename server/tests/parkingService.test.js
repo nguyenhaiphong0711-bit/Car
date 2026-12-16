@@ -165,3 +165,38 @@ test("request validator rejects unknown slot and invalid SOC", () => {
     false,
   );
 });
+
+test("firmware sensor-only fallback remains available when camera is offline", () => {
+  const p = parkedTelemetry();
+  p.camFusion = false;
+  p.camOccluded = false;
+  p.slots[0].alignment = "NONE";
+  p.slots[0].cable = "NONE";
+  assert.doesNotThrow(() =>
+    assertDeviceAction("start-session", "A01", { online: true, payload: p }),
+  );
+  p.slots[0].ultraOk = false;
+  assert.throws(() =>
+    assertDeviceAction("start-session", "A01", { online: true, payload: p }),
+  );
+});
+test("a fault in another slot does not disable a healthy slot", () => {
+  const p = parkedTelemetry();
+  p.state = "FAULT";
+  p.priorityLevel = "P1";
+  p.slots[1].tempOk = false;
+  assert.doesNotThrow(() =>
+    assertDeviceAction("start-session", "A01", { online: true, payload: p }),
+  );
+  p.slots[0].tempOk = false;
+  assert.throws(() =>
+    assertDeviceAction("start-session", "A01", { online: true, payload: p }),
+  );
+});
+test("confirmed camera occupancy can operate when ultrasonic sensor is unavailable", () => {
+  const p = parkedTelemetry();
+  p.slots[0].ultraOk = false;
+  assert.doesNotThrow(() =>
+    assertDeviceAction("start-session", "A01", { online: true, payload: p }),
+  );
+});
