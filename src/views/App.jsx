@@ -1,3 +1,13 @@
+import Alerts from "./pages/Alerts";
+import Commands from "./pages/Commands";
+import Users from "./pages/Users";
+import ParkingMap from "./pages/ParkingMap";
+import { useAlerts } from "./hooks/useAlerts";
+import Signup from "./pages/Signup";
+import ForgotPassword from "./pages/ForgotPassword";
+import AuthCallback from "./pages/AuthCallback";
+import ChangePassword from "./pages/ChangePassword";
+import { api } from "./services/api";
 import React from "react";
 import { NavLink, Routes, Route } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
@@ -12,10 +22,13 @@ import { useSession } from "./hooks/useSession";
 import { setSession } from "./services/api";
 export default function App() {
   const session = useSession();
+  useAlerts();
   const admin = session?.profile?.role === "admin";
   const links = [
     ["/", "Tổng quan"],
     ["/parking", "Bãi đỗ của bạn"],
+    ["/map", "Sơ đồ ô đỗ"],
+    ...(session ? [["/alerts", "Thông báo"]] : []),
     ...(admin
       ? [
           ["/telemetry", "Cảm biến"],
@@ -23,6 +36,8 @@ export default function App() {
           ["/safety", "Cảnh báo"],
           ["/camera", "Camera AI"],
           ["/control", "Điều khiển"],
+          ["/commands", "Đối chiếu lệnh"],
+          ["/users", "Tài khoản"],
         ]
       : []),
     [session ? "/profile" : "/login", session ? "Hồ sơ" : "Đăng nhập"],
@@ -40,14 +55,65 @@ export default function App() {
             </NavLink>
           ))}
         </nav>
-        {session && <button onClick={() => setSession(null)}>Đăng xuất</button>}
+        {session && (
+          <button
+            onClick={async () => {
+              try {
+                await api("/auth/logout", {
+                  refresh_token: session.refresh_token,
+                });
+              } catch {
+              } finally {
+                setSession(null);
+              }
+            }}
+          >
+            Đăng xuất
+          </button>
+        )}
         <small>Giám sát bãi đỗ và sạc điện</small>
       </aside>
       <main>
         <header>TRUNG TÂM QUẢN LÝ BÃI ĐỖ & SẠC ĐIỆN</header>
         <Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/map" element={<ParkingMap />} />
+          <Route
+            path="/alerts"
+            element={
+              <RequireAuth>
+                <Alerts />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/commands"
+            element={
+              <RequireAuth admin>
+                <Commands />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/users"
+            element={
+              <RequireAuth admin>
+                <Users />
+              </RequireAuth>
+            }
+          />
           <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route
+            path="/password"
+            element={
+              <RequireAuth>
+                <ChangePassword />
+              </RequireAuth>
+            }
+          />
           <Route
             path="/parking"
             element={

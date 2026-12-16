@@ -12,5 +12,5 @@ function checkDirectory(directory) {
 checkDirectory("src");
 execFileSync(process.execPath, ["--check", "server.js"], { stdio: "inherit" });
 console.log(
-  "Backend JavaScript syntax passed. Run npm run build to validate React.",
+  "Backend JavaScript syntax passed. Run yarn build to validate React.",
 );

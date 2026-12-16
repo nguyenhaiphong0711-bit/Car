@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, setSession } from "../services/api";
 export default function Login() {
   const [message, setMessage] = useState(""),
@@ -47,6 +47,10 @@ export default function Login() {
         </button>
         <p role="alert">{message}</p>
       </form>
+      <p>
+        <Link to="/signup">Tạo tài khoản</Link> ·{" "}
+        <Link to="/forgot-password">Quên mật khẩu?</Link>
+      </p>
     </>
   );
 }

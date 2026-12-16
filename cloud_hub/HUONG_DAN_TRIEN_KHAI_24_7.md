@@ -1,4 +1,4 @@
-> Hướng dẫn phần cứng và MQTT. Web hiện dùng React trong `src/views` và Express MVC, chạy bằng `npm run dev` trên cổng 3001. Xem README gốc để chạy phiên bản hiện tại.
+> Hướng dẫn phần cứng và MQTT. Web hiện dùng React trong `src/views` và Express MVC, chạy bằng `yarn dev` trên cổng 3001. Xem README gốc để chạy phiên bản hiện tại.
 
 # Hướng dẫn triển khai & vận hành SEPCS 24/7 (Chuẩn `P0 → P5`)
 
@@ -41,7 +41,7 @@ Tài liệu tổng hợp quy trình nạp mạch, chạy cổng hợp nhất, kh
 - Hub sẽ tự đẩy đủ **5 cờ** (`camOccupied`, `camCable`, `camAligned`, `camOccluded`, `camPccc`) sang ESP32 và đẩy dữ liệu + ảnh P2 lên Web SEPCS qua EMQX.
 
 ### Bước 4 — Mở Web SEPCS
-- **Trên máy tính cục bộ:** chạy `npm run dev` tại thư mục gốc rồi mở `http://127.0.0.1:3001/`. Python Hub tại cổng 18891 chỉ xử lý API camera và thiết bị.
+- **Trên máy tính cục bộ:** chạy `yarn dev` tại thư mục gốc rồi mở `http://127.0.0.1:3001/`. Python Hub tại cổng 18891 chỉ xử lý API camera và thiết bị.
 - **Trên điện thoại / máy khác (online 24/7):** mở link **Vercel** của bạn (mục 4 bên dưới), vào **`Cảm biến → ESP32 → EMQX Cloud`**:
   - URL: `wss://m116b616.ala.asia-southeast1.emqxsl.com:8084/mqtt`
   - Prefix: `sepcs/v1/lot1`
@@ -84,7 +84,7 @@ Vào bảng điều khiển **EMQX Cloud → Access Control → Authorization �
 
 1. Vào [vercel.com](https://vercel.com), chọn **Add New → Project** và import repository GitHub này.
 2. Giữ nguyên **Root Directory** là `.` (thư mục gốc dự án — đã có sẵn `vercel.json` trỏ `outputDirectory: "dist"` + rewrites + header chống cache cũ, và `.vercelignore` loại bỏ `camera_vision/`, `firmware/`, `cloud_hub/`, `docs/` để deploy chỉ trong vài giây).
-3. **Framework Preset:** `Vite`, Build Command `npm run build`, Output Directory `dist`. Đặt VITE_API_URL tới backend Node. Để chạy toàn bộ React và Node cùng máy chủ, dùng `npm run build` rồi `npm start` thay cho triển khai giao diện tĩnh. Bấm **Deploy**.
+3. **Framework Preset:** `Vite`, Build Command `yarn build`, Output Directory `dist`. Đặt VITE_API_URL tới backend Node. Để chạy toàn bộ React và Node cùng máy chủ, dùng `yarn build` rồi `yarn start` thay cho triển khai giao diện tĩnh. Bấm **Deploy**.
 4. Sau khi có domain thật (vd `https://sepcs.vercel.app/`), điền vào biến `SEPCS_WEB_URL` trong `cloud_hub/.env.local` để email cảnh báo sự cố trỏ đúng link Web của bạn.
 
 ---

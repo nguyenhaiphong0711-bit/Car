@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React, { useState } from "react";
 import { useSession } from "../hooks/useSession";
 import { api, setSession } from "../services/api";
@@ -29,6 +30,9 @@ export default function Profile() {
   return (
     <>
       <h1>Hồ sơ của bạn</h1>
+      <p>
+        <Link to="/password">Đổi mật khẩu</Link>
+      </p>
       <form className="panel" onSubmit={submit}>
         <p>
           {profile.email} ·{" "}

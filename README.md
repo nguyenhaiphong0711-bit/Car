@@ -38,11 +38,11 @@ Luồng MVC là `React View → Route → Middleware → Controller → Service/
 
 Không còn thư mục client, server hoặc web_app. Mã web cũ vẫn có trong lịch sử Git.
 
-Cài Node.js 20 trở lên, chép `.env.example` thành `.env`, điền cấu hình Supabase của dự án hiện có, rồi chạy tại thư mục gốc.
+Cài Node.js 22 trở lên và Yarn 1.22.22, chép `.env.example` thành `.env`, điền cấu hình Supabase của dự án hiện có, rồi chạy tại thư mục gốc.
 
 ```bash
-npm install
-npm run dev
+yarn install
+yarn dev
 ```
 
 Mở http://127.0.0.1:3001. Express xử lý API, Vite được gắn vào cùng tiến trình để phục vụ React và cập nhật giao diện khi sửa code. Không cần mở terminal riêng cho frontend và backend. Windows có thể chạy `START_SEPCS.bat`.
@@ -50,25 +50,43 @@ Mở http://127.0.0.1:3001. Express xử lý API, Vite được gắn vào cùng
 Để chạy bản build.
 
 ```bash
-npm run build
-npm start
+yarn build
+yarn start
 ```
 
 Express phục vụ React trong `dist/`, API và Socket.IO trên cùng cổng. Cấu hình kết nối chỉ nằm trong `.env`. Nếu còn file `cloud_hub/.env.local` từ gói gốc, Node và Python vẫn đọc nó làm cấu hình dự phòng.
 
-Trước khi dùng đặt chỗ và phiên cá nhân, chạy `database/migrations/001_parking.sql` trong Supabase SQL Editor. Migration đã được thử trên PostgreSQL cục bộ, chưa áp dụng vào database trực tuyến. Các bảng lịch sử cũ được giữ nguyên.
+Trước khi dùng đầy đủ nghiệp vụ, chạy các file `database/migrations/001_parking.sql`, `002_history_and_review.sql`, `003_user_alerts.sql`, `004_admin_users.sql`, `005_measured_sessions.sql` theo thứ tự trong Supabase SQL Editor. Các migration đã được thử trên PostgreSQL cục bộ, chưa áp dụng vào database trực tuyến. Các bảng lịch sử cũ được giữ nguyên. Nếu tạo Supabase mới, cần tạo schema lịch sử và hồ sơ bằng hai file SQL trong cloud_hub trước, như hướng dẫn chi tiết.
 
-Đã có dashboard bốn ô, đăng nhập, phân quyền admin, đặt/hủy chỗ, yêu cầu sạc và dừng, kết thúc phiên, hồ sơ cá nhân, lịch sử lệnh, biểu đồ nhiệt độ, trạng thái Camera AI và điều khiển quản trị. Đăng ký, khôi phục mật khẩu, bản đồ, thông báo PWA và khôi phục lệnh treo còn đang chuyển đổi. Mức pin mục tiêu hiện chỉ lưu trong hồ sơ vì thiết bị chưa đo SOC.
+Các phần web đã có trong bản hiện tại.
+
+- Đăng nhập, đăng ký, xác nhận email, khôi phục và đổi mật khẩu, đăng xuất phiên.
+- Dashboard bốn ô, sơ đồ ô đỗ, đặt/hủy chỗ, mở/kết thúc phiên và yêu cầu sạc/dừng sạc.
+- Hồ sơ cá nhân, lịch sử yêu cầu, thông báo theo ô theo dõi và đánh dấu đã đọc.
+- Lịch sử cảm biến/phiên sạc/cảnh báo với từ khóa, ô đỗ, ngày, phân trang và CSV.
+- Trang Camera AI và ảnh từ chối sạc P2, điều khiển quản trị, đối chiếu lệnh treo.
+- Quản lý vai trò người dùng với nhật ký và bảo vệ quản trị viên cuối cùng.
+- PWA và thông báo trình duyệt khi ứng dụng đang mở.
+
+Validation sử dụng Joi. Tìm kiếm lịch sử và tài khoản dùng regex PostgreSQL `~*`, có escape ký tự đặc biệt và bind tham số. Không nhận đoạn SQL từ trình duyệt. Dự án dùng `yarn.lock`, không dùng package-lock hoặc Zod.
+
+Trong Supabase Authentication, đặt Site URL theo CLIENT_ORIGIN và thêm URL `CLIENT_ORIGIN/auth/callback` vào Redirect URLs để email xác nhận/khôi phục quay lại đúng ứng dụng. Các trang callback xử lý phiên và xóa token khỏi URL. Token chỉ giữ trong bộ nhớ trình duyệt.
+
+Mức pin mục tiêu chỉ lưu trong hồ sơ vì thiết bị chưa đo SOC. PUBLISHED chỉ thể hiện broker đã nhận bản tin. REVIEWED ghi nhận admin đã đối chiếu trạng thái, không thay thế ACK của firmware. Thông báo trình duyệt chưa hỗ trợ push sau khi đóng ứng dụng. Sơ đồ bãi là minh họa bốn ô, không phải tọa độ camera.
 
 AI Camera và Python Hub tiếp tục dùng Python để xử lý ảnh và kết nối phần cứng. Các phần này thuộc cùng repository và dùng chung `.env`, nhưng chạy bằng Python.
 
 ```bash
-npm run start:hub
-npm run start:camera
+yarn start:hub
+yarn start:camera
 ```
 
 Dataset, model AI (.onnx, .pt), tài liệu Office/PDF và EXE vẫn được giữ trong gói dự án gốc. Chép model vào `camera_vision/models` để chạy AI. Mật khẩu và cấu hình riêng không có trong Git.
 
-Các lệnh kiểm tra gồm `npm test`, `npm run test:e2e`, `npm run test:python`, `npm run check` và `npm run check:hub`. Kiểm thử trình duyệt cần cài Chromium bằng `npx playwright install chromium --only-shell` hoặc đặt biến `PLAYWRIGHT_CHROMIUM_EXECUTABLE` trỏ tới Chromium có sẵn.
+Các lệnh kiểm tra gồm `yarn test`, `yarn test:e2e`, `yarn test:python`, `yarn check:syntax` và `yarn check:hub`. Kiểm thử trình duyệt cần cài Chromium bằng `yarn playwright install chromium --only-shell` hoặc đặt biến `PLAYWRIGHT_CHROMIUM_EXECUTABLE` trỏ tới Chromium có sẵn.
 
 Chi tiết nghiệp vụ và giới hạn phần cứng nằm trong [hướng dẫn tái cấu trúc](docs/TAI-CAU-TRUC-MVC.md).
+
+Migration 005 cho phép để trống các số đo còn thiếu trong lịch sử sạc. Hub mới không tự gán SOC hoặc quy đổi phần trăm PWM thành kWh. Chỉ tính chênh lệch điện năng khi thiết bị cung cấp cả hai số đo bộ đếm energy_kwh_total hợp lệ. Bản ghi cũ giữ nguyên và có nhãn legacy vì có thể chứa số ước tính từ phiên bản trước.
+
+Khi kiểm tra cả hệ thống, dùng [hướng dẫn kiểm thử tổng thể](docs/KIEM-THU-TONG-THE.md) để chuẩn bị cấu hình một lần và kiểm tra các luồng theo vai trò.

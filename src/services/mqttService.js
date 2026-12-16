@@ -1,3 +1,4 @@
+import { cameraPhotoModel } from "../models/cameraPhotoModel.js";
 import mqtt from "mqtt";
 import { randomUUID } from "node:crypto";
 import { config } from "../config/env.js";
@@ -17,10 +18,21 @@ export function createMqttService() {
         clientId: `sepcs-api-${randomUUID()}`,
       });
       client.on("connect", () =>
-        client.subscribe([`${config.prefix}/status`, `${config.prefix}/lwt`]),
+        client.subscribe([
+          `${config.prefix}/status`,
+          `${config.prefix}/lwt`,
+          `${config.prefix}/alert_photo`,
+        ]),
       );
       client.on("error", () => console.error("Kết nối MQTT gặp lỗi"));
       client.on("message", (topic, buffer, packet) => {
+        if (buffer.length > 2 * 1024 * 1024) return;
+        if (topic.endsWith("/alert_photo")) {
+          try {
+            cameraPhotoModel.ingest(JSON.parse(buffer.toString()));
+          } catch {}
+          return;
+        }
         if (topic.endsWith("/lwt")) state.setLwt(buffer.toString());
         else {
           try {

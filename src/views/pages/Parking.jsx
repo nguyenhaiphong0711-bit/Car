@@ -5,6 +5,7 @@ const statusLabel = {
   QUEUED: "Đang chờ gửi",
   SENDING: "Chưa xác định kết quả gửi",
   PUBLISHED: "Đã gửi tới broker",
+  REVIEWED: "Đã đối chiếu thủ công",
   UNKNOWN: "Chưa xác định kết quả",
   RESERVED: "Đã đặt chỗ",
   CANCELLED: "Đã hủy đặt chỗ",

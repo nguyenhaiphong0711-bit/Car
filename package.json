@@ -4,20 +4,20 @@
   "private": true,
   "description": "SEPCS — ứng dụng Express MVC với giao diện React trong cùng một dự án",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "nodemon server.js --dev",
     "start": "node server.js",
     "build": "vite build",
-    "preview": "npm start",
+    "preview": "yarn start",
     "test": "node --test tests/backend/*.test.js",
     "test:e2e": "playwright test",
-    "check": "node scripts/check.js",
     "check:hub": "python -m py_compile cloud_hub/sepcs_cloud_hub.py launcher/sepcs_launcher.py",
     "start:hub": "python cloud_hub/sepcs_cloud_hub.py",
     "start:camera": "python camera_vision/app.py",
-    "test:python": "python -m unittest discover -s tests/python -p \"test_*.py\""
+    "test:python": "python -m unittest discover -s tests/python -p \"test_*.py\"",
+    "check:syntax": "node scripts/check.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
@@ -30,18 +30,19 @@
   },
   "type": "module",
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.0",
+    "@supabase/supabase-js": "2.120.1",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.1.0",
+    "joi": "^18",
     "mqtt": "^5.13.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0",
     "socket.io": "^4.8.1",
-    "socket.io-client": "^4.8.1",
-    "zod": "^3.24.0"
-  }
+    "socket.io-client": "^4.8.1"
+  },
+  "packageManager": "yarn@1.22.22"
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api } from "../services/api";
+import { api, downloadCsv } from "../services/api";
 import TemperatureChart from "../components/TemperatureChart";
 const columns = {
   telemetry: [
@@ -17,6 +17,7 @@ const columns = {
     ["slot_id", "Ô đỗ"],
     ["target_soc", "Pin mục tiêu (%)"],
     ["energy_kwh", "Điện năng (kWh)"],
+    ["measurement_source", "Nguồn số liệu"],
     ["stop_reason", "Lý do dừng"],
   ],
   safety: [
@@ -29,35 +30,36 @@ const columns = {
   ],
 };
 function format(key, value) {
+  if (key === "measurement_source")
+    return value === "telemetry"
+      ? "Theo telemetry, số đo thiếu để trống"
+      : "Dữ liệu cũ, có thể ước tính";
   if (value === null || value === undefined) return "—";
   if (key.endsWith("_at")) return new Date(value).toLocaleString("vi-VN");
   return String(value);
 }
 export default function History({ kind, title }) {
   const [rows, setRows] = useState([]),
+    [total, setTotal] = useState(0),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [slotId, setSlotId] = useState("A01");
-  async function load() {
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api("/" + kind + "?limit=100");
-      setRows(result.data);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [draft, setDraft] = useState({ q: "", slotId: "", from: "", to: "" }),
+    [query, setQuery] = useState({ limit: 25, offset: 0 });
+  const params = new URLSearchParams(
+    Object.entries(query).filter(([, value]) => value !== ""),
+  );
+  const queryString = params.toString();
   useEffect(() => {
     let active = true;
-    setRows([]);
     setBusy(true);
     setError("");
-    api("/" + kind + "?limit=100")
+    api("/" + kind + "?" + queryString)
       .then((d) => {
-        if (active) setRows(d.data);
+        if (active) {
+          setRows(d.data);
+          setTotal(d.total);
+        }
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -68,13 +70,73 @@ export default function History({ kind, title }) {
     return () => {
       active = false;
     };
-  }, [kind]);
+  }, [kind, queryString]);
+  function search(e) {
+    e.preventDefault();
+    setQuery({
+      ...draft,
+      from: draft.from ? new Date(draft.from + "T00:00:00").toISOString() : "",
+      to: draft.to ? new Date(draft.to + "T23:59:59.999").toISOString() : "",
+      limit: 25,
+      offset: 0,
+    });
+  }
+  async function download() {
+    try {
+      await downloadCsv(
+        "/" + kind + "/export?" + queryString,
+        "sepcs-" + kind + ".csv",
+      );
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  const field = (name, value) => setDraft((d) => ({ ...d, [name]: value }));
   const fields = columns[kind];
   return (
     <>
       <h1>{title}</h1>
-      <button disabled={busy} onClick={load}>
-        {busy ? "Đang tải…" : "Làm mới"}
+      <form className="search-form" onSubmit={search}>
+        <label>
+          Từ khóa
+          <input
+            value={draft.q}
+            maxLength="100"
+            onChange={(e) => field("q", e.target.value)}
+          />
+        </label>
+        <label>
+          Ô đỗ
+          <select
+            value={draft.slotId}
+            onChange={(e) => field("slotId", e.target.value)}
+          >
+            <option value="">Tất cả</option>
+            {["A01", "A02", "A03", "A04"].map((id) => (
+              <option key={id}>{id}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Từ ngày
+          <input
+            type="date"
+            value={draft.from}
+            onChange={(e) => field("from", e.target.value)}
+          />
+        </label>
+        <label>
+          Đến ngày
+          <input
+            type="date"
+            value={draft.to}
+            onChange={(e) => field("to", e.target.value)}
+          />
+        </label>
+        <button disabled={busy}>Tìm kiếm</button>
+      </form>
+      <button disabled={busy} onClick={download}>
+        Xuất CSV (tối đa 1.000 dòng)
       </button>
       {error && <p role="alert">{error}</p>}
       {kind === "telemetry" && (
@@ -92,8 +154,8 @@ export default function History({ kind, title }) {
       )}
       {kind === "sessions" && (
         <p className="muted">
-          Lịch sử do hệ thống cũ ghi nhận. Phiên yêu cầu mới của bạn được hiển
-          thị tại Bãi đỗ của bạn.
+          Dữ liệu phiên sạc do Python Hub ghi nhận. Phiên yêu cầu cá nhân được
+          hiển thị tại Bãi đỗ của bạn.
         </p>
       )}
       <div className="panel table">
@@ -117,6 +179,23 @@ export default function History({ kind, title }) {
         </table>
         {!error && !rows.length && !busy && <p>Chưa có bản ghi.</p>}
       </div>
+      <p>
+        {total} bản ghi · Trang {Math.floor(query.offset / query.limit) + 1}
+      </p>
+      <button
+        disabled={busy || query.offset === 0}
+        onClick={() =>
+          setQuery((q) => ({ ...q, offset: Math.max(0, q.offset - q.limit) }))
+        }
+      >
+        Trang trước
+      </button>
+      <button
+        disabled={busy || query.offset + query.limit >= total}
+        onClick={() => setQuery((q) => ({ ...q, offset: q.offset + q.limit }))}
+      >
+        Trang sau
+      </button>
     </>
   );
 }

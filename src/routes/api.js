@@ -1,22 +1,39 @@
+import { cameraPhotoModel } from "../models/cameraPhotoModel.js";
+import { users, setRole } from "../controllers/adminUserController.js";
+import { alerts, readAlert } from "../controllers/alertController.js";
+import { commandController } from "../controllers/commandController.js";
 import { rateLimit } from "express-rate-limit";
 import { parkingRoutes } from "./parking.js";
 import { getProfile, updateProfile } from "../controllers/profileController.js";
 import { Router } from "express";
-import { z } from "zod";
+import {
+  commandSchema,
+  loginSchema,
+  refreshSchema,
+  signupSchema,
+  recoverySchema,
+  callbackSchema,
+  passwordSchema,
+  historyQuerySchema,
+  reviewCommandSchema,
+  readAlertSchema,
+  usersQuerySchema,
+  roleSchema,
+} from "../validators/schemas.js";
+import { validate } from "../middlewares/validate.js";
 import { authenticate, admin } from "../middlewares/auth.js";
-import { login, refresh } from "../controllers/authController.js";
-import { list } from "../controllers/historyController.js";
+import {
+  login,
+  refresh,
+  signup,
+  forgotPassword,
+  restoreSession,
+  changePassword,
+  logout,
+} from "../controllers/authController.js";
+import { list, exportCsv } from "../controllers/historyController.js";
 import { cameraRequest } from "../services/cameraService.js";
 import { config } from "../config/env.js";
-const commandSchema = z.union([
-  z.object({ action: z.enum(["emergency", "reset", "arm"]) }).strict(),
-  z
-    .object({
-      slotId: z.enum(["A01", "A02", "A03", "A04"]),
-      pillarState: z.enum(["CHARGING", "STOP"]),
-    })
-    .strict(),
-]);
 export function routes(mqtt) {
   const r = Router();
   r.get("/health", (_, res) =>
@@ -34,22 +51,76 @@ export function routes(mqtt) {
     legacyHeaders: false,
     message: { error: "Bạn đã thử đăng nhập nhiều lần. Vui lòng thử lại sau." },
   });
-  r.post("/auth/login", authLimit, login);
-  r.post("/auth/refresh", authLimit, refresh);
+  r.post("/auth/login", authLimit, validate(loginSchema), login);
+  r.post("/auth/refresh", authLimit, validate(refreshSchema), refresh);
+  r.post("/auth/signup", authLimit, validate(signupSchema), signup);
+  r.post(
+    "/auth/forgot-password",
+    authLimit,
+    validate(recoverySchema),
+    forgotPassword,
+  );
+  r.post("/auth/callback", authLimit, validate(callbackSchema), restoreSession);
+  r.post(
+    "/auth/password",
+    authLimit,
+    authenticate,
+    validate(passwordSchema),
+    changePassword,
+  );
+  r.post("/auth/logout", authenticate, validate(refreshSchema), logout);
+  r.get("/alerts", authenticate, alerts);
+  r.post("/alerts/read", authenticate, validate(readAlertSchema), readAlert);
   r.use("/parking", parkingRoutes(mqtt));
   r.get("/profile", authenticate, getProfile);
   r.patch("/profile", authenticate, updateProfile);
   r.get("/auth/me", authenticate, async (req, res) =>
     res.json({ user: req.user }),
   );
-  for (const kind of ["telemetry", "sessions", "safety"])
-    r.get("/" + kind, authenticate, admin, list(kind));
+  for (const kind of ["telemetry", "sessions", "safety"]) {
+    r.get(
+      "/" + kind,
+      authenticate,
+      admin,
+      validate(historyQuerySchema, "query"),
+      list(kind),
+    );
+    r.get(
+      "/" + kind + "/export",
+      authenticate,
+      admin,
+      validate(historyQuerySchema, "query"),
+      exportCsv(kind),
+    );
+  }
+  r.get(
+    "/users",
+    authenticate,
+    admin,
+    validate(usersQuerySchema, "query"),
+    users,
+  );
+  r.post("/users/role", authenticate, admin, validate(roleSchema), setRole);
+  const commands = commandController(mqtt);
+  r.get("/commands", authenticate, admin, commands.list);
+  r.post(
+    "/commands/review",
+    authenticate,
+    admin,
+    validate(reviewCommandSchema),
+    commands.review,
+  );
   r.post("/control", authenticate, admin, async (req, res) => {
-    const parsed = commandSchema.safeParse(req.body);
-    if (!parsed.success)
+    const parsed = commandSchema
+      .required()
+      .validate(req.body, { convert: false });
+    if (parsed.error)
       return res.status(400).json({ error: "Lệnh không hợp lệ" });
-    res.status(202).json(await mqtt.publish(parsed.data));
+    res.status(202).json(await mqtt.publish(parsed.value));
   });
+  r.get("/camera/photos", authenticate, admin, (_, res) =>
+    res.json({ data: cameraPhotoModel.list() }),
+  );
   r.get("/camera/health", authenticate, admin, async (_, res) =>
     res.json(await cameraRequest("/api/hub/health")),
   );

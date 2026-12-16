@@ -31,6 +31,7 @@ import datetime
 from email.message import EmailMessage
 import hmac
 import json
+import math
 import mimetypes
 import os
 import pathlib
@@ -1586,18 +1587,14 @@ class SepcsFusionHub:
                 if is_charging and sid not in self.active_sessions:
                     self.active_sessions[sid] = {
                         "started_at": now,
-                        "start_soc": _safe_int(s.get("soc"), 40),
-                        "power_sum_kw": 7.2 if chg_pwr >= 100 else 3.6,
-                        "samples": 1,
+                        "start_soc": _safe_int(s.get("soc"), None),
+                        "energy_start": _safe_float(s.get("energy_kwh_total"), None),
                     }
-                elif is_charging and sid in self.active_sessions:
-                    self.active_sessions[sid]["power_sum_kw"] += (7.2 if chg_pwr >= 100 else 3.6)
-                    self.active_sessions[sid]["samples"] += 1
                 elif (not is_charging) and sid in self.active_sessions:
                     sess = self.active_sessions.pop(sid)
-                    dur_h = max(0.001, (now - sess["started_at"]) / 3600.0)
-                    avg_kw = sess["power_sum_kw"] / max(1, sess["samples"])
-                    kwh = round(avg_kw * dur_h, 2)
+                    energy_start = sess.get("energy_start")
+                    energy_end = _safe_float(s.get("energy_kwh_total"), None)
+                    kwh = round(energy_end - energy_start, 3) if energy_start is not None and energy_end is not None and math.isfinite(energy_start) and math.isfinite(energy_end) and energy_start >= 0 and energy_end >= energy_start else None
                     stop_reason = (
                         "SAFETY_TRIP"
                         if fsm == "TRIPPED"
@@ -1610,10 +1607,14 @@ class SepcsFusionHub:
                     started_iso = datetime.datetime.fromtimestamp(sess["started_at"], tz=datetime.timezone.utc).isoformat()
                     ended_iso = datetime.datetime.fromtimestamp(now, tz=datetime.timezone.utc).isoformat()
                     start_soc = sess.get("start_soc")
-                    if start_soc is None:
-                        start_soc = 40
-                    end_soc_raw = _safe_int(s.get("soc"), None)
-                    end_soc = max(start_soc, end_soc_raw) if end_soc_raw is not None else min(100, max(start_soc, 80))
+                    if start_soc is not None and not 0 <= start_soc <= 100:
+                        start_soc = None
+                    end_soc = _safe_int(s.get("soc"), None)
+                    if end_soc is not None and not 0 <= end_soc <= 100:
+                        end_soc = None
+                    target_soc = _safe_int(s.get("targetSoc"), None)
+                    if target_soc is not None and not 1 <= target_soc <= 100:
+                        target_soc = None
                     closed_sessions.append(
                         {
                             "lot_id": LOT_ID,
@@ -1622,8 +1623,9 @@ class SepcsFusionHub:
                             "ended_at": ended_iso,
                             "start_soc": start_soc,
                             "end_soc": end_soc,
-                            "target_soc": 100,
+                            "target_soc": target_soc,
                             "energy_kwh": kwh,
+                            "measurement_source": "telemetry",
                             "stop_reason": stop_reason,
                         }
                     )

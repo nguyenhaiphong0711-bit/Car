@@ -13,6 +13,10 @@ export function createApp(mqtt, { frontend } = {}) {
     cors({ origin: config.origin }),
     express.json({ limit: "1mb" }),
   );
+  app.use("/api", (_, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
   app.use("/api", routes(mqtt));
   app.use("/api", (req, res) =>
     res.status(404).json({ error: "Không tìm thấy endpoint" }),

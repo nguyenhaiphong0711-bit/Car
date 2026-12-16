@@ -14,7 +14,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run dev",
+    command: "yarn dev",
     url: "http://127.0.0.1:3001",
     reuseExistingServer: false,
     env: {

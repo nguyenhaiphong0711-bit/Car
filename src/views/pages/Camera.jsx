@@ -6,10 +6,14 @@ export default function Camera() {
   useEffect(() => {
     let active = true;
     const load = () =>
-      Promise.all([api("/camera/health"), api("/camera/slots")])
-        .then(([health, slots]) => {
+      Promise.all([
+        api("/camera/health"),
+        api("/camera/slots"),
+        api("/camera/photos"),
+      ])
+        .then(([health, slots, photos]) => {
           if (active) {
-            setData({ health, slots });
+            setData({ health, slots, photos: photos.data });
             setError("");
           }
         })
@@ -28,6 +32,21 @@ export default function Camera() {
       <h1>Camera AI</h1>
       <p>Trạng thái từ dịch vụ Python tại bãi đỗ.</p>
       {error && <p role="alert">{error}</p>}
+      {data?.photos?.map((photo) => (
+        <article className="panel" key={photo.slotId}>
+          <h2>Ảnh từ chối sạc · {photo.slotId}</h2>
+          <p>{photo.reason}</p>
+          {photo.imageDataUrl ? (
+            <img
+              className="camera-photo"
+              src={photo.imageDataUrl}
+              alt={"Ảnh đỗ lệch tại " + photo.slotId}
+            />
+          ) : (
+            <p>Chưa có ảnh từ camera.</p>
+          )}
+        </article>
+      ))}
       <div className="panel">
         <pre>
           {data ? JSON.stringify(data, null, 2) : "Đang chờ dữ liệu Camera AI…"}

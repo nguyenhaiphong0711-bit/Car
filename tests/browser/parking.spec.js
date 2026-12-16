@@ -12,7 +12,7 @@ const profile = {
   alert_email: "",
   watched_slot: "ALL",
 };
-async function setup(page) {
+async function setup(page, role = "user") {
   let reserved = false,
     failReserve = false;
   const requests = [];
@@ -32,7 +32,7 @@ async function setup(page) {
         refresh_token: "test-refresh",
         user,
       };
-    else if (path === "/api/profile") body = { profile };
+    else if (path === "/api/profile") body = { profile: { ...profile, role } };
     else if (path === "/api/state") body = { online: false, payload: null };
     else if (path === "/api/parking/bootstrap")
       body = {
@@ -180,4 +180,201 @@ test("React and Express are served by the same application", async ({
   ).toBeVisible();
   await expect(page.locator("article")).toHaveCount(4);
   expect(new URL(page.url()).port).toBe("3001");
+});
+
+test("signup submits matching password confirmation and shows email message", async ({
+  page,
+}) => {
+  await setup(page);
+  let payload;
+  await page.route("**/api/auth/signup", (route) => {
+    payload = route.request().postDataJSON();
+    return route.fulfill({
+      status: 201,
+      json: { message: "Kiểm tra email xác nhận." },
+    });
+  });
+  await page.goto("/signup");
+  await page.getByLabel("Họ và tên").fill("Nguyễn Văn A");
+  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("password123");
+  await page
+    .getByLabel("Nhập lại mật khẩu", { exact: true })
+    .fill("password123");
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Kiểm tra email xác nhận.");
+  expect(payload.full_name).toBe("Nguyễn Văn A");
+  expect(payload.confirm_password).toBe(payload.password);
+});
+test("recovery callback removes credentials from URL and opens password form", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/api/auth/callback", (route) =>
+    route.fulfill({
+      json: {
+        access_token: "recovery-access",
+        refresh_token: "recovery-refresh",
+        user,
+      },
+    }),
+  );
+  await page.route("**/api/auth/password", (route) =>
+    route.fulfill({
+      json: { access_token: "new-access", refresh_token: "new-refresh" },
+    }),
+  );
+  await page.goto(
+    "/auth/callback#access_token=recovery-access&refresh_token=recovery-refresh&type=recovery",
+  );
+  await expect(page).toHaveURL("/password");
+  expect(page.url()).not.toContain("recovery-access");
+  await page.getByLabel("Mật khẩu mới").fill("newpassword123");
+  await page.getByLabel("Nhập lại mật khẩu").fill("newpassword123");
+  await page.getByRole("button", { name: "Lưu mật khẩu" }).click();
+  await expect(page).toHaveURL("/profile");
+});
+test("administrator can filter history and download CSV", async ({ page }) => {
+  await setup(page, "admin");
+  let query;
+  await page.route("**/api/safety**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/export"))
+      return route.fulfill({
+        contentType: "text/csv",
+        body: "message\r\nGas alarm",
+      });
+    query = url.searchParams;
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            id: 1,
+            created_at: "2026-12-16T12:00:00Z",
+            slot_id: "A01",
+            severity: "CRITICAL",
+            event_type: "GAS",
+            message: "Gas alarm",
+          },
+        ],
+        total: 1,
+        limit: 25,
+        offset: 0,
+      },
+    });
+  });
+  await login(page);
+  await page.getByRole("link", { name: "Cảnh báo", exact: true }).click();
+  await page.getByLabel("Từ khóa", { exact: true }).fill("(gas)");
+  await page
+    .getByRole("combobox", { name: "Ô đỗ", exact: true })
+    .selectOption("A01");
+  await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
+  await expect.poll(() => query?.get("q")).toBe("(gas)");
+  expect(query.get("slotId")).toBe("A01");
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Xuất CSV (tối đa 1.000 dòng)" })
+    .click();
+  expect((await download).suggestedFilename()).toBe("sepcs-safety.csv");
+});
+test("alerts can be marked read and map renders the four bays", async ({
+  page,
+}) => {
+  await setup(page);
+  let read = false;
+  await page.route("**/api/alerts", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "1",
+            created_at: "2026-12-16T12:00:00Z",
+            slot_id: "A01",
+            severity: "WARN",
+            message: "Kiểm tra nhiệt độ",
+            read_at: read ? "2026-12-16T12:01:00Z" : null,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/alerts/read", (route) => {
+    read = true;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await login(page);
+  await page.getByRole("link", { name: "Thông báo", exact: true }).click();
+  await page.getByRole("button", { name: "Đánh dấu đã đọc" }).click();
+  await expect(
+    page.getByRole("button", { name: "Đánh dấu đã đọc" }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Sơ đồ ô đỗ" }).click();
+  await expect(page.getByRole("img", { name: "Sơ đồ bốn ô đỗ" })).toBeVisible();
+});
+
+test("administrator can change a user role", async ({ page }) => {
+  await setup(page, "admin");
+  let role = "user",
+    submitted;
+  const id = "22222222-2222-4222-8222-222222222222";
+  await page.route("**/api/users?*", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { id, email: "other@example.test", full_name: "Other User", role },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/users/role", (route) => {
+    submitted = route.request().postDataJSON();
+    role = submitted.role;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await login(page);
+  await page.getByRole("link", { name: "Tài khoản", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Cấp quyền quản trị", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Chuyển thành người dùng", exact: true }),
+  ).toBeVisible();
+  expect(submitted).toEqual({ userId: id, role: "admin" });
+});
+test("administrator can record a command review without sending a new command", async ({
+  page,
+}) => {
+  await setup(page, "admin");
+  let state = "UNKNOWN",
+    submitted;
+  const id = "33333333-3333-4333-8333-333333333333";
+  await page.route("**/api/commands", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id,
+            created_at: "2026-12-16T12:00:00Z",
+            payload: { slotId: "A01", pillarState: "STOP" },
+            dispatch_state: state,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/commands/review", (route) => {
+    submitted = route.request().postDataJSON();
+    state = "REVIEWED";
+    return route.fulfill({ json: { data: { id, dispatch_state: state } } });
+  });
+  await login(page);
+  await page.getByRole("link", { name: "Đối chiếu lệnh", exact: true }).click();
+  await page.getByLabel("Ghi chú đối chiếu").fill("Đã kiểm tra tại ô đỗ");
+  await page.getByRole("button", { name: "Đối chiếu và đóng lệnh" }).click();
+  await expect(
+    page.getByRole("button", { name: "Đối chiếu và đóng lệnh" }),
+  ).toHaveCount(0);
+  expect(submitted.commandId).toBe(id);
+  expect(submitted.expected).toBe("UNKNOWN");
 });

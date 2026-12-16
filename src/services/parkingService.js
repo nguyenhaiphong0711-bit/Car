@@ -1,3 +1,5 @@
+import { cameraRequest } from "./cameraService.js";
+import { cameraPhotoModel } from "../models/cameraPhotoModel.js";
 import { parkingModel } from "../models/parkingModel.js";
 function fail(status, message) {
   throw Object.assign(new Error(message), { status });
@@ -94,7 +96,32 @@ export function createParkingService(mqtt, makeModel = parkingModel) {
               }
             : { ...previous.result, replayed: true };
         }
-        assertDeviceAction(action, body.slotId, mqtt.state.snapshot());
+        const device = mqtt.state.snapshot();
+        try {
+          assertDeviceAction(action, body.slotId, device);
+        } catch (error) {
+          const slot = device.payload?.slots.find((s) => s.id === body.slotId);
+          if (
+            action === "start-session" &&
+            device.online &&
+            device.payload.camFusion &&
+            device.payload.camOccluded === false &&
+            slot?.occupied &&
+            ["MISALIGNED", "TILTED"].includes(slot.alignment)
+          ) {
+            // The Python Hub owns capture and email dispatch. No duplicate sender is added here.
+            cameraRequest("/api/camera-snapshot", {
+              slotId: body.slotId,
+              alignment: slot.alignment,
+              userChargeAttempt: true,
+            })
+              .then((result) => {
+                if (result.alert) cameraPhotoModel.ingest(result.alert);
+              })
+              .catch(() => {});
+          }
+          throw error;
+        }
         if (
           ["start-session", "stop-charge"].includes(action) &&
           !mqtt.connected()

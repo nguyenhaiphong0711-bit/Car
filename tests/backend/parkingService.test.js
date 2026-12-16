@@ -153,15 +153,18 @@ test("finish requires empty slot and zero charging power", () => {
 });
 test("request validator rejects unknown slot and invalid SOC", () => {
   assert.equal(
-    parkingActionSchema.safeParse({ ...body, slotId: "A05" }).success,
+    parkingActionSchema.validate({ ...body, slotId: "A05" }).error ===
+      undefined,
     false,
   );
   assert.equal(
-    parkingActionSchema.safeParse({ ...body, targetSoc: 101 }).success,
+    parkingActionSchema.validate({ ...body, targetSoc: 101 }).error ===
+      undefined,
     false,
   );
   assert.equal(
-    parkingActionSchema.safeParse({ ...body, userId: "spoof" }).success,
+    parkingActionSchema.validate({ ...body, userId: "spoof" }).error ===
+      undefined,
     false,
   );
 });

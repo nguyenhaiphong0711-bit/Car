@@ -10,15 +10,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: npm run check
-      - run: npm run check:hub
-      - run: npm run test:python
-      - run: npx playwright install --with-deps chromium --only-shell
-      - run: npm run test:e2e
+      - run: corepack enable
+      - run: corepack prepare yarn@1.22.22 --activate
+      - run: yarn install --frozen-lockfile
+      - run: yarn test
+      - run: yarn build
+      - run: yarn check:syntax
+      - run: yarn check:hub
+      - run: yarn test:python
+      - run: yarn playwright install --with-deps chromium --only-shell
+      - run: yarn test:e2e
