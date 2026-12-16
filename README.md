@@ -1,29 +1,74 @@
-# SEPCS — React, Express MVC và Python AI
+# SEPCS
 
-Bản chuyển đổi đầu tiên từ dự án SEPCS hiện có sang React + Vite và Node.js + Express MVC.
+Ứng dụng bãi đỗ và sạc xe điện sử dụng Node.js, Express MVC, React và Supabase. Toàn bộ web dùng một package.json, một lệnh chạy và một cổng HTTP.
 
-## Khởi chạy
+```text
+Car/
+├── src/
+│   ├── config/           # Cấu hình Supabase, môi trường
+│   ├── models/           # Truy cập dữ liệu và trạng thái thiết bị
+│   ├── controllers/      # Nhận request và trả response
+│   ├── routes/           # Định nghĩa API
+│   ├── middlewares/      # Xác thực và phân quyền
+│   ├── services/         # Nghiệp vụ bãi đỗ, MQTT và Camera
+│   ├── validators/       # Kiểm tra dữ liệu đầu vào
+│   ├── views/            # Giao diện React
+│   │   ├── pages/
+│   │   ├── components/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   └── app.js            # Cấu hình Express
+├── public/               # Ảnh và tài nguyên tĩnh
+├── database/migrations/  # SQL bổ sung nghiệp vụ bãi đỗ
+├── tests/                # Backend, trình duyệt và Python
+├── camera_vision/        # AI Camera Python
+├── cloud_hub/            # Python xử lý ảnh và tích hợp thiết bị
+├── firmware/             # ESP32, ESP8266
+├── launcher/             # Công cụ phần cứng Windows
+├── server.js             # Khởi chạy ứng dụng Node.js
+├── index.html            # Điểm vào React qua Vite
+├── vite.config.js
+├── .env.example
+└── package.json
+```
 
-Yêu cầu Node.js 20 trở lên. Chạy `npm install` rồi `npm run dev` ở thư mục gốc. Mở http://127.0.0.1:5173. Backend chạy cổng 3001.
+Luồng MVC là `React View → Route → Middleware → Controller → Service/Model → Supabase`. Controller xử lý HTTP. Model chứa truy vấn database. Service xử lý nghiệp vụ và giao tiếp thiết bị. React nằm ở `src/views` và gọi API cùng origin.
 
-Sao chép `server/.env.example` thành `server/.env`, điền cấu hình Supabase từ dự án gốc. Backend cũng có thể đọc `cloud_hub/.env.local` nếu bạn tự chép lại file riêng đó. Không commit thông tin đăng nhập. MQTT mặc định tắt. Python Camera và firmware tiếp tục chạy theo hướng dẫn gốc.
+Không còn thư mục client, server hoặc web_app. Mã web cũ vẫn có trong lịch sử Git.
 
-## Phạm vi
+Cài Node.js 20 trở lên, chép `.env.example` thành `.env`, điền cấu hình Supabase của dự án hiện có, rồi chạy tại thư mục gốc.
 
-Đã có dashboard bốn ô đỗ, đăng nhập, lịch sử cảm biến, phiên sạc, cảnh báo, kiểm tra quyền quản trị phía server, MQTT và Socket.IO. Python Hub tiếp tục xử lý AI, ảnh và email. Các nghiệp vụ đặt chỗ, biểu đồ, hồ sơ và quản lý phiên sạc đầy đủ còn đang chuyển đổi.
+```bash
+npm install
+npm run dev
+```
 
-Xem `docs/TAI-CAU-TRUC-MVC.md` để biết API và phần việc còn lại. Thư mục `web_app` lưu web cũ, `cloud_hub`, `camera_vision` và `firmware` lưu các phần tích hợp hiện có. Cấu hình Vercel và launcher cũ vẫn trỏ vào web cũ.
+Mở http://127.0.0.1:3001. Express xử lý API, Vite được gắn vào cùng tiến trình để phục vụ React và cập nhật giao diện khi sửa code. Không cần mở terminal riêng cho frontend và backend. Windows có thể chạy `START_SEPCS.bat`.
 
-## Kiểm tra
+Để chạy bản build.
 
-`npm test`, `npm run build`, `npm run check`, `npm run check:hub`.
+```bash
+npm run build
+npm start
+```
 
-## Dữ liệu ngoài Git
+Express phục vụ React trong `dist/`, API và Socket.IO trên cùng cổng. Cấu hình kết nối chỉ nằm trong `.env`. Nếu còn file `cloud_hub/.env.local` từ gói gốc, Node và Python vẫn đọc nó làm cấu hình dự phòng.
 
-Dataset, trọng số AI (.onnx, .pt), tài liệu Office/PDF và file EXE được giữ trong gói dự án gốc. Chép model vào `camera_vision/models` để chạy AI. Các giá trị đăng nhập nhúng trong mã cũ đã được thay bằng giá trị cấu hình trống hoặc mẫu trước khi đưa lên repository công khai.
+Trước khi dùng đặt chỗ và phiên cá nhân, chạy `database/migrations/001_parking.sql` trong Supabase SQL Editor. Migration đã được thử trên PostgreSQL cục bộ, chưa áp dụng vào database trực tuyến. Các bảng lịch sử cũ được giữ nguyên.
 
-## Bãi đỗ và phiên cá nhân
+Đã có dashboard bốn ô, đăng nhập, phân quyền admin, đặt/hủy chỗ, yêu cầu sạc và dừng, kết thúc phiên, hồ sơ cá nhân, lịch sử lệnh, biểu đồ nhiệt độ, trạng thái Camera AI và điều khiển quản trị. Đăng ký, khôi phục mật khẩu, bản đồ, thông báo PWA và khôi phục lệnh treo còn đang chuyển đổi. Mức pin mục tiêu hiện chỉ lưu trong hồ sơ vì thiết bị chưa đo SOC.
 
-Đã bổ sung đặt/hủy chỗ, yêu cầu sạc và dừng, kết thúc phiên, lịch sử lệnh cá nhân, sửa hồ sơ và biểu đồ nhiệt độ. Chạy migration `server/database/migrations/001_parking.sql` trên Supabase trước khi dùng nghiệp vụ mới. Migration đã được thử trên PostgreSQL cục bộ, chưa áp dụng vào database trực tuyến.
+AI Camera và Python Hub tiếp tục dùng Python để xử lý ảnh và kết nối phần cứng. Các phần này thuộc cùng repository và dùng chung `.env`, nhưng chạy bằng Python.
 
-Sau `npm run build`, lệnh `npm start` phục vụ cả React và API trên cổng 3001. Xem hướng dẫn tái cấu trúc để biết giới hạn ACK thiết bị, SOC, lệnh chưa rõ kết quả và kế hoạch chuyển tiếp.
+```bash
+npm run start:hub
+npm run start:camera
+```
+
+Dataset, model AI (.onnx, .pt), tài liệu Office/PDF và EXE vẫn được giữ trong gói dự án gốc. Chép model vào `camera_vision/models` để chạy AI. Mật khẩu và cấu hình riêng không có trong Git.
+
+Các lệnh kiểm tra gồm `npm test`, `npm run test:e2e`, `npm run test:python`, `npm run check` và `npm run check:hub`. Kiểm thử trình duyệt cần cài Chromium bằng `npx playwright install chromium --only-shell` hoặc đặt biến `PLAYWRIGHT_CHROMIUM_EXECUTABLE` trỏ tới Chromium có sẵn.
+
+Chi tiết nghiệp vụ và giới hạn phần cứng nằm trong [hướng dẫn tái cấu trúc](docs/TAI-CAU-TRUC-MVC.md).

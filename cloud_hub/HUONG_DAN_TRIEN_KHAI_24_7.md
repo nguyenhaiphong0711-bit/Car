@@ -1,3 +1,5 @@
+> Hướng dẫn phần cứng và MQTT. Web hiện dùng React trong `src/views` và Express MVC, chạy bằng `npm run dev` trên cổng 3001. Xem README gốc để chạy phiên bản hiện tại.
+
 # Hướng dẫn triển khai & vận hành SEPCS 24/7 (Chuẩn `P0 → P5`)
 
 Tài liệu tổng hợp quy trình nạp mạch, chạy cổng hợp nhất, khóa bảo mật **EMQX ACL** và đưa giao diện **Web SEPCS** lên đường dẫn online 24/7 (mở được từ điện thoại / máy tính ở bất kỳ đâu).
@@ -13,7 +15,7 @@ Tài liệu tổng hợp quy trình nạp mạch, chạy cổng hợp nhất, kh
 | **Lớp 1–2 (ESP32 Thật)** | `firmware/board/board.ino`, `firmware/board/libraries.txt` | Bản nạp mạch bàn ESP32 thật theo `BAN-GIAO-SO-DO-MACH-ESP32.html` (`TRIG D23`, `Relay D22`, `Còi Active-LOW`, `MQ-135` chia áp, hỗ trợ OLED `SH1106` `D21/D32`) |
 | **Lớp 3–4 (Cổng hợp nhất)** | `cloud_hub/sepcs_cloud_hub.py` & `cloud_hub/start_sepcs_hub.bat` | Nhận ảnh/sự kiện `Camera_Vision` (`:18891`), hợp nhất LAN UDP & EMQX, chụp ảnh JPEG P2, ghi Supabase 24/7 |
 | **Lớp 4 (CSDL 24/7)** | `cloud_hub/supabase_schema.sql`, `cloud_hub/supabase_auth_roles.sql` | Bảng `telemetry_logs`, `charging_sessions`, `safety_events`, `user_profiles`, `user_charging_history` + RLS |
-| **Lớp 5 (Web SEPCS)** | `web_app/front_end/index.html`, `styles.css`, `js/*.js`, `back_end/*.js`, `sepcs.html` | Giao diện realtime EMQX + Supabase, thanh `P0 → P5`, ảnh từ chối P2, banner Fail-Safe che Camera |
+| **Lớp 5 (Web SEPCS)** | `src/views/`, `src/controllers/`, `src/models/`, `server.js` | Giao diện realtime EMQX + Supabase, thanh `P0 → P5`, ảnh từ chối P2, banner Fail-Safe che Camera |
 
 ---
 
@@ -39,7 +41,7 @@ Tài liệu tổng hợp quy trình nạp mạch, chạy cổng hợp nhất, kh
 - Hub sẽ tự đẩy đủ **5 cờ** (`camOccupied`, `camCable`, `camAligned`, `camOccluded`, `camPccc`) sang ESP32 và đẩy dữ liệu + ảnh P2 lên Web SEPCS qua EMQX.
 
 ### Bước 4 — Mở Web SEPCS
-- **Trên máy tính cục bộ:** mở `http://127.0.0.1:18891/` hoặc mở thẳng `sepcs.html`.
+- **Trên máy tính cục bộ:** chạy `npm run dev` tại thư mục gốc rồi mở `http://127.0.0.1:3001/`. Python Hub tại cổng 18891 chỉ xử lý API camera và thiết bị.
 - **Trên điện thoại / máy khác (online 24/7):** mở link **Vercel** của bạn (mục 4 bên dưới), vào **`Cảm biến → ESP32 → EMQX Cloud`**:
   - URL: `wss://m116b616.ala.asia-southeast1.emqxsl.com:8084/mqtt`
   - Prefix: `sepcs/v1/lot1`
@@ -70,7 +72,7 @@ Vào bảng điều khiển **EMQX Cloud → Access Control → Authorization �
 | 13 | `sepcs_web` | **Allow** | Subscribe | `sepcs/v1/lot1/fused` | Web nhận gói hợp nhất Camera + ESP32 |
 | 14 | `sepcs_web` | **Allow** | Subscribe | `sepcs/v1/lot1/camera` | Web xem Camera AI realtime |
 | 15 | `sepcs_web` | **Allow** | Subscribe | `sepcs/v1/lot1/alert_photo` | Web nhận ảnh từ chối đỗ lệch P2 |
-| 16 | `sepcs_web` | **Allow** | Publish | `sepcs/v1/lot1/control` | Web gửi lệnh điều khiển (có bảo vệ PIN) |
+| 16 | `sepcs_web` | **Allow** | Publish | `sepcs/v1/lot1/control` | Node gửi lệnh điều khiển sau khi xác thực và kiểm tra quyền |
 | 17 | `sepcs_web` | **Allow** | Publish & Subscribe | `sepcs/v1/lot1/admin_feed` | Admin chia sẻ trạng thái mô phỏng |
 | 18 | *(All / Default)* | **Deny** | All | `#` | Chặn mọi topic ngoài danh sách |
 
@@ -81,8 +83,8 @@ Vào bảng điều khiển **EMQX Cloud → Access Control → Authorization �
 > **Lưu ý trước khi push Git công khai:** Kiểm tra không có tệp `.env.local` và cân nhắc ẩn thông tin Wi-Fi/khóa riêng trong `firmware/demo/demo.ino` và `firmware/board/board.ino` nếu đẩy lên kho công khai.
 
 1. Vào [vercel.com](https://vercel.com), chọn **Add New → Project** và import repository GitHub này.
-2. Giữ nguyên **Root Directory** là `.` (thư mục gốc dự án — đã có sẵn `vercel.json` trỏ `outputDirectory: "web_app"` + rewrites + header chống cache cũ, và `.vercelignore` loại bỏ `camera_vision/`, `firmware/`, `cloud_hub/`, `docs/` để deploy chỉ trong vài giây).
-3. **Framework Preset:** `Other` (để trống Build Command & Install Command — `vercel.json` đã cấu hình sẵn). Bấm **Deploy**.
+2. Giữ nguyên **Root Directory** là `.` (thư mục gốc dự án — đã có sẵn `vercel.json` trỏ `outputDirectory: "dist"` + rewrites + header chống cache cũ, và `.vercelignore` loại bỏ `camera_vision/`, `firmware/`, `cloud_hub/`, `docs/` để deploy chỉ trong vài giây).
+3. **Framework Preset:** `Vite`, Build Command `npm run build`, Output Directory `dist`. Đặt VITE_API_URL tới backend Node. Để chạy toàn bộ React và Node cùng máy chủ, dùng `npm run build` rồi `npm start` thay cho triển khai giao diện tĩnh. Bấm **Deploy**.
 4. Sau khi có domain thật (vd `https://sepcs.vercel.app/`), điền vào biến `SEPCS_WEB_URL` trong `cloud_hub/.env.local` để email cảnh báo sự cố trỏ đúng link Web của bạn.
 
 ---

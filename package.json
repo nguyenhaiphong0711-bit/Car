@@ -1,27 +1,47 @@
 {
   "name": "sepcs-smart-ev-parking",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "SEPCS \u2014 H\u1ec7 th\u1ed1ng b\u00e3i \u0111\u1ed7 & an to\u00e0n s\u1ea1c EV h\u1ee3p nh\u1ea5t 5 l\u1edbp (ESP32 + Camera AI + Cloud Hub + EMQX/Supabase + Web SEPCS)",
+  "description": "SEPCS — ứng dụng Express MVC với giao diện React trong cùng một dự án",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "check": "node --check web_app/back_end/config_state.js && node --check web_app/back_end/telemetry_camera.js && node --check web_app/back_end/network_mqtt_supabase.js && node --check web_app/back_end/auth_notify_safety.js && node --check web_app/front_end/js/charts_nav.js && node --check web_app/front_end/js/pages_render.js && node --check web_app/front_end/js/events_boot.js",
-    "build:web": "node scripts/build_sepcs_html.js",
-    "check:hub": "python -m py_compile cloud_hub/sepcs_cloud_hub.py web_app/back_end/hub_server.py",
+    "dev": "nodemon server.js --dev",
+    "start": "node server.js",
+    "build": "vite build",
+    "preview": "npm start",
+    "test": "node --test tests/backend/*.test.js",
+    "test:e2e": "playwright test",
+    "check": "node scripts/check.js",
+    "check:hub": "python -m py_compile cloud_hub/sepcs_cloud_hub.py launcher/sepcs_launcher.py",
     "start:hub": "python cloud_hub/sepcs_cloud_hub.py",
-    "dev": "concurrently -k \"npm run dev -w server\" \"npm run dev -w client\"",
-    "build": "npm run build -w client",
-    "start": "npm start -w server",
-    "test": "npm test -w server",
-    "test:e2e": "npm run test:e2e -w client"
+    "start:camera": "python camera_vision/app.py",
+    "test:python": "python -m unittest discover -s tests/python -p \"test_*.py\""
   },
-  "workspaces": [
-    "client",
-    "server"
-  ],
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.0",
+    "@vitejs/plugin-react": "^4.4.0",
+    "nodemon": "^3.1.14",
+    "prettier": "^3.10.3",
+    "supertest": "^7.1.0",
+    "vite": "^6.3.0"
+  },
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.1.0",
+    "mqtt": "^5.13.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.0",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "zod": "^3.24.0"
   }
 }

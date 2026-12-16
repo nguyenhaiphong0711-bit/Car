@@ -50,9 +50,6 @@ Thumbs.db
 ~$*.pptx
 
 node_modules/
-client/dist/
-server/.env
-client/.env
 
 # External AI artifacts and private camera configuration
 camera_vision/dataset/

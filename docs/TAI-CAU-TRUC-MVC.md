@@ -1,16 +1,18 @@
 # Tái cấu trúc SEPCS
 
-Ứng dụng mới nằm trong `client/` và `server/`. Web cũ ở `web_app/`, Python Hub ở `cloud_hub/`, Camera AI ở `camera_vision/`. Vercel và launcher tại thư mục gốc vẫn phục vụ web cũ.
+Web được gom thành một dự án Express MVC có React ở `src/views`. Chỉ còn một `package.json`, một `.env` và một `node_modules` tại thư mục gốc. Các thư mục client, server và web_app cũ đã được bỏ khỏi nhánh hiện tại, mã cũ vẫn có trong lịch sử Git.
 
 ## Cài đặt và cấu hình
 
-Yêu cầu Node.js 20 trở lên. Chạy `npm ci` rồi `npm run dev`. React chạy tại http://127.0.0.1:5173 và API tại cổng 3001.
+Yêu cầu Node.js 20 trở lên. Chạy `npm ci` rồi `npm run dev`. Mở http://127.0.0.1:3001. Node chạy Express và gắn Vite middleware trong cùng tiến trình để phục vụ React. Nodemon theo dõi backend, Vite cập nhật giao diện khi sửa View.
 
-Chép `server/.env.example` thành `server/.env`, điền `SUPABASE_URL` và `SUPABASE_KEY`. Node cũng đọc `cloud_hub/.env.local` nếu file riêng đó tồn tại. Biến môi trường hệ thống được ưu tiên, tiếp theo là `server/.env`, rồi cấu hình Hub. Không đặt key đặc quyền trong biến `VITE_`. Các API người dùng sử dụng JWT của chính người đăng nhập và chính sách RLS. Bản này không cần service-role key cho nghiệp vụ bãi đỗ.
+Chép `.env.example` thành `.env`, điền `SUPABASE_URL` và `SUPABASE_KEY`. Node và Python Hub cũng đọc `cloud_hub/.env.local` làm dự phòng nếu file riêng đó tồn tại. Biến môi trường hệ thống được ưu tiên, tiếp theo là `.env`, rồi cấu hình Hub cũ. Không đặt key đặc quyền trong biến `VITE_`. Các API người dùng sử dụng JWT của chính người đăng nhập và chính sách RLS. Bản này không cần service-role key cho nghiệp vụ bãi đỗ.
+
+`src/routes` định tuyến request qua middleware đến controller. Controller gọi service cho nghiệp vụ hoặc model cho dữ liệu. Các truy vấn Supabase nằm trong `src/models`. React View gọi API cùng origin qua `src/views/services/api.js`. `server.js` là điểm khởi chạy, `src/app.js` cấu hình Express.
 
 ## Cài dữ liệu bãi đỗ trên Supabase
 
-Nếu dùng database gốc đã hoạt động, giữ nguyên các bảng hiện có. Nếu khởi tạo dự án Supabase mới, chạy `cloud_hub/supabase_schema.sql` rồi `cloud_hub/supabase_auth_roles.sql` để tạo bảng lịch sử và hồ sơ. Sau đó mở Supabase SQL Editor bằng tài khoản có quyền sửa schema và chạy toàn bộ `server/database/migrations/001_parking.sql`.
+Nếu dùng database gốc đã hoạt động, giữ nguyên các bảng hiện có. Nếu khởi tạo dự án Supabase mới, chạy `cloud_hub/supabase_schema.sql` rồi `cloud_hub/supabase_auth_roles.sql` để tạo bảng lịch sử và hồ sơ. Sau đó mở Supabase SQL Editor bằng tài khoản có quyền sửa schema và chạy toàn bộ `database/migrations/001_parking.sql`.
 
 Migration thêm bốn bảng `sepcs_parking_slots`, `sepcs_parking_sessions`, `sepcs_device_commands`, `sepcs_parking_requests`. Có thể chạy lại migration này. Các bảng telemetry và phiên sạc cũ không bị sửa. RLS giới hạn người dùng đọc phiên, lệnh và mã yêu cầu của chính mình. Bảng slot không được ghi trực tiếp từ client. Các function kiểm tra `auth.uid()`, dùng khóa transaction để xử lý tranh chấp và cùng mã yêu cầu chỉ tạo một kết quả.
 
@@ -62,16 +64,18 @@ Tiếp tục chạy Camera và Hub theo hướng dẫn cũ. Camera trao đổi t
 
 ## Chạy production
 
-Chạy `npm ci`, `npm run build`, `npm start` ở thư mục gốc. Express sẽ phục vụ React đã build, API và Socket.IO trên cùng cổng 3001. Đặt CLIENT_ORIGIN tương ứng tên miền thật và dùng reverse proxy HTTPS.
+Chạy `npm ci`, `npm run build`, `npm start` ở thư mục gốc. Express phục vụ React đã build trong `dist/`, API và Socket.IO trên cùng cổng 3001. Đặt CLIENT_ORIGIN tương ứng tên miền thật và dùng reverse proxy HTTPS. Đây là cách chạy đầy đủ ứng dụng trên VPS hoặc dịch vụ hỗ trợ Node chạy liên tục.
 
-Có thể deploy riêng React trên Vercel với Root Directory `client`. Đặt `VITE_API_URL` tới Node backend qua HTTPS và đặt `CLIENT_ORIGIN` trên backend tương ứng domain React. Cấu hình SPA nằm tại `client/vercel.json`. Backend vẫn cần tiến trình chạy liên tục. Python Camera phải chạy ở máy có quyền truy cập camera và mạng LAN của ESP32.
+Cấu hình Vercel tại thư mục gốc hiện build React từ `src/views` ra `dist`. Vercel cấu hình này chỉ host phần giao diện tĩnh. Nếu chọn Vercel, cần đặt VITE_API_URL tới backend Node đang chạy. Để chạy toàn bộ web trong một ứng dụng, dùng `npm start` trên máy chủ Node như hướng dẫn trên. Python Camera vẫn cần quyền truy cập camera và LAN của ESP32.
+
+`START_SEPCS.bat` mặc định chạy web Node. `launcher/START_HARDWARE.bat` dành cho công cụ Python phần cứng. Python Hub không phục vụ HTML cũ, trang gốc chuyển sang web Node. Hub và Camera vẫn giữ các API ảnh và UDP hiện có.
 
 ## Kiểm tra
 
-`npm test` chạy kiểm thử API, nghiệp vụ và PostgreSQL/RLS qua PGlite. `npm run build` build React. `npm run check` và `npm run check:hub` kiểm tra cú pháp ứng dụng cũ. `npx playwright install chromium --only-shell` rồi `npm run test:e2e` chạy Chromium với API giả lập để kiểm tra luồng người dùng. Có thể đặt PLAYWRIGHT_CHROMIUM_EXECUTABLE tới Chromium đã cài.
+`npm test` chạy kiểm thử API, nghiệp vụ và PostgreSQL/RLS qua PGlite. `npm run build` build React. `npm run check` kiểm tra cú pháp backend Node. `npm run check:hub` kiểm tra cú pháp Hub và launcher Python. `npm run test:python` kiểm tra Hub giữ API camera và chuyển trang gốc sang Node. `npx playwright install chromium --only-shell` rồi `npm run test:e2e` chạy Chromium với API giả lập để kiểm tra luồng người dùng. Có thể đặt PLAYWRIGHT_CHROMIUM_EXECUTABLE tới Chromium đã cài.
 
 Kiểm thử trình duyệt không thay thế kiểm thử với Supabase, Camera và MQTT thật. CI đã được cấu hình chạy các bước trên khi push hoặc pull request.
 
 ## Phần tiếp theo
 
-Đăng ký, khôi phục mật khẩu, bản đồ, thông báo PWA, chuyển email và lưu ảnh sang Node, đồng bộ thời gian sạc/điện năng thực, giao diện quản lý tài khoản và công cụ khôi phục lệnh treo còn cần triển khai. Sau khi đối chiếu đầy đủ với hệ thống thật mới chuyển launcher mặc định và thay cấu hình deploy gốc sang ứng dụng mới.
+Đăng ký, khôi phục mật khẩu, bản đồ, thông báo PWA, chuyển email và lưu ảnh sang Node, đồng bộ thời gian sạc/điện năng thực, giao diện quản lý tài khoản và công cụ khôi phục lệnh treo còn cần triển khai. Launcher web và cấu hình build mặc định đã trỏ vào ứng dụng React mới. Các tích hợp với camera, MQTT và Supabase thật vẫn cần đối chiếu trước khi vận hành.

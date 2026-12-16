@@ -19,5 +19,6 @@ jobs:
       - run: npm run build
       - run: npm run check
       - run: npm run check:hub
+      - run: npm run test:python
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test:e2e

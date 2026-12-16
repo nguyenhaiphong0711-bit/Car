@@ -57,8 +57,6 @@ except Exception:
 
 # ==================== 1. ĐỌC CẤU HÌNH (ENV HOẶC .env.local) ====================
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
-WEB_ROOT = SCRIPT_DIR.parent / "web_app"
-WEB_FRONTEND_DIR = WEB_ROOT / "front_end"
 ALERT_SNAP_DIR = SCRIPT_DIR / "alert_snapshots"
 CAM_SLOTS_CFG_PATH = pathlib.Path(
     os.environ.get("SEPCS_CAM_SLOTS_CONFIG", str(SCRIPT_DIR.parent / "camera_vision" / "config" / "slots_config.json"))
@@ -137,20 +135,24 @@ def _sanitize_slot_id(raw: Any, allow_all: bool = False) -> str:
 
 
 def load_local_env() -> None:
-    env_file = SCRIPT_DIR / ".env.local"
-    if not env_file.is_file():
-        return
-    for raw in env_file.read_text(encoding="utf-8-sig").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
+    for env_file in (SCRIPT_DIR.parent / ".env", SCRIPT_DIR / ".env.local"):
+        if not env_file.is_file():
             continue
-        k, v = line.split("=", 1)
-        k = k.strip()
-        v = v.strip()
-        if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
-            v = v[1:-1]
-        if k and v != "" and k not in os.environ:
-            os.environ[k] = v
+        for raw in env_file.read_text(encoding="utf-8-sig").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k, v = k.strip(), v.strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+                v = v[1:-1]
+            if k and v and k not in os.environ:
+                os.environ[k] = v
+    for source, target in (("MQTT_HOST", "EMQX_HOST"), ("MQTT_PORT", "EMQX_PORT"),
+                           ("MQTT_USER", "EMQX_USER"), ("MQTT_PASS", "EMQX_PASS"),
+                           ("MQTT_PREFIX", "SEPCS_TOPIC_PREFIX")):
+        if os.environ.get(source) and not os.environ.get(target):
+            os.environ[target] = os.environ[source]
 
 
 load_local_env()
@@ -1863,28 +1865,6 @@ class HubRequestHandler(BaseHTTPRequestHandler):
             if k not in ("slotSnapshots", "snapshotBase64", "imageDataUrl", "edgeHandshake")
         }
 
-    def _resolve_static_target(self, path: str) -> Optional[pathlib.Path]:
-        web_root_resolved = WEB_ROOT.resolve()
-        if path in ("", "/", "/front_end", "/front_end/"):
-            target = (WEB_FRONTEND_DIR / "index.html").resolve()
-        else:
-            rel = path.lstrip("/")
-            if any(part.startswith(".") or part == "__pycache__" for part in pathlib.PurePosixPath(rel).parts):
-                return None
-            direct_target = (WEB_ROOT / rel).resolve()
-            fe_target = (WEB_FRONTEND_DIR / rel).resolve()
-            if direct_target.is_relative_to(web_root_resolved) and direct_target.is_file():
-                target = direct_target
-            elif fe_target.is_relative_to(web_root_resolved) and fe_target.is_file():
-                target = fe_target
-            else:
-                return None
-        if not target.is_relative_to(web_root_resolved) or not target.is_file():
-            return None
-        if target.suffix.lower() in (".py", ".pyc", ".pyo", ".md") or "__pycache__" in target.parts:
-            return None
-        return target
-
     def _serve_get_or_head(self, send_body: bool) -> None:
         path = urllib.parse.unquote(self.path.split("?", 1)[0])
         if path == "/api/hub/health":
@@ -1907,25 +1887,19 @@ class HubRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, payload)
             return
 
-        target = self._resolve_static_target(path)
-        if target is None:
-            self._send_json(404, {"error": "File not found"})
+        if path.startswith("/api/"):
+            self._send_json(404, {"error": "Not found"})
             return
-        ext = target.suffix.lower()
-        ctype = _MIME_OVERRIDES.get(ext) or mimetypes.guess_type(str(target))[0] or "application/octet-stream"
-        data = target.read_bytes()
-        self.send_response(200)
-        self._send_cors()
-        if target.name == "sw.js":
-            self.send_header("Service-Worker-Allowed", "/")
-            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-        elif ext in (".html", ".htm", ".js", ".css", ".json"):
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        if send_body:
-            self.wfile.write(data)
+        if path in ("", "/", "/index.html", "/front_end", "/front_end/", "/sepcs.html"):
+            # Node serves the React application. Python only handles camera and edge APIs.
+            port = os.environ.get("PORT", "3001")
+            target = os.environ.get("SEPCS_WEB_APP_URL", f"http://127.0.0.1:{port}").rstrip("/") + "/"
+            self.send_response(302)
+            self.send_header("Location", target)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self._send_json(404, {"error": "Web assets are served by the Node application"})
 
     def do_HEAD(self) -> None:
         self._serve_get_or_head(send_body=False)

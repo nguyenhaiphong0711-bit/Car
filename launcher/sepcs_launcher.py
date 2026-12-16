@@ -5,7 +5,7 @@ SEPCS Local Control Center v2.0 — Launcher
 ======================================================================
 Ứng dụng điều khiển hợp nhất cho toàn bộ hệ thống SEPCS chạy LOCAL ngay trên máy
 (KHÔNG cần deploy lên Vercel):
-  1. Web App Local & Hub  (cloud_hub/sepcs_cloud_hub.py — phục vụ web_app/ tại
+  1. Web App Local & Hub  (cloud_hub/sepcs_cloud_hub.py — API Python tại
      http://127.0.0.1:18891/ và LAN http://<IP>:18891/, đồng bộ EMQX & Supabase)
   2. Camera Vision AI     (camera_vision/app.py --auto-connect — EZVIZ 1080p, ONNX,
      bắt tay trực tiếp ESP32 qua LAN UDP & liên kết Local Hub :18891)
@@ -89,7 +89,7 @@ CLOUD_HUB_ENV = CLOUD_HUB_DIR / ".env.local"
 CAMERA_DIR = PROJECT_ROOT / "camera_vision"
 CAMERA_SCRIPT = CAMERA_DIR / "app.py"
 CAMERA_CONFIG_FILE = CAMERA_DIR / "config" / "camera_config.json"
-WEB_APP_INDEX = PROJECT_ROOT / "web_app" / "front_end" / "index.html"
+WEB_APP_INDEX = PROJECT_ROOT / "index.html"
 FIRMWARE_DIR = PROJECT_ROOT / "firmware" / "board"
 BOARD_INO = FIRMWARE_DIR / "board.ino"
 ESP8266_DIR = PROJECT_ROOT / "firmware" / "esp8266_display"
@@ -869,7 +869,7 @@ class SepcsProcessManager:
 
         self.hub_external = False
         self.log(
-            f"[HUB] Đang khởi động Local Web Server + Hub (phục vụ web_app/ tại {self.cfg['local_web_url']})..."
+            f"[HUB] Đang khởi động Local Web Server + Hub (API Python tại {self.cfg['local_web_url']})..."
         )
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
@@ -1023,7 +1023,7 @@ class SepcsProcessManager:
         self.log("[CAM] Đã dừng Camera Vision AI.")
 
     def open_web_local(self) -> None:
-        url = self.cfg["local_web_url"]
+        url = os.environ.get("SEPCS_WEB_APP_URL", "http://127.0.0.1:3001/")
         self.log(f"[WEB] Đang mở Web App LOCAL trên trình duyệt: {url}")
         try:
             webbrowser.open_new_tab(url)
@@ -1032,7 +1032,7 @@ class SepcsProcessManager:
 
     def open_web_lan(self) -> None:
         self.refresh_network_config(announce_change=False)
-        url = self.cfg["lan_web_url"]
+        url = f"http://{self.cfg['lan_ip']}:{os.environ.get('PORT', '3001')}/"
         self.log(f"[WEB] Đang mở Web App theo IP LAN Wi-Fi: {url}")
         try:
             webbrowser.open_new_tab(url)
@@ -1559,7 +1559,7 @@ def run_gui(auto_start: bool = False, cli_no_browser: bool = False) -> int:
             # Card 1: Local Web Server + Hub
             self.lbl_hub_status, self.lbl_hub_detail = self._create_service_row(
                 cards,
-                title=f"1. Web App Local & Hub (:{self.mgr.cfg['http_port']} • web_app/ • EMQX • Supabase)",
+                title=f"1. Web App Local & Hub (:{self.mgr.cfg['http_port']} • Python API • EMQX • Supabase)",
                 detail="Đang kiểm tra máy chủ cục bộ...",
                 buttons=[
                     ("Mở Local", "#0EA5E9", self.mgr.open_web_local),
@@ -2255,7 +2255,7 @@ def run_gui(auto_start: bool = False, cli_no_browser: bool = False) -> int:
                 )
             elif self.mgr.is_hub_process_alive():
                 self.lbl_hub_status.configure(text="ĐANG MỞ...", fg_color="#713F12", text_color="#FDE047")
-                self.lbl_hub_detail.configure(text="Đang khởi tạo Local Web Server (web_app/) & kết nối EMQX...")
+                self.lbl_hub_detail.configure(text="Đang khởi tạo Python Hub & kết nối EMQX...")
             else:
                 self.lbl_hub_status.configure(text="DỪNG", fg_color="#1E293B", text_color="#94A3B8")
                 self.lbl_hub_detail.configure(
