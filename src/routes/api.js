@@ -1,3 +1,4 @@
+import { authOrigin } from "../middlewares/authOrigin.js";
 import { cameraPhotoModel } from "../models/cameraPhotoModel.js";
 import { users, setRole } from "../controllers/adminUserController.js";
 import { alerts, readAlert } from "../controllers/alertController.js";
@@ -19,6 +20,7 @@ import {
   readAlertSchema,
   usersQuerySchema,
   roleSchema,
+  revokeSessionSchema,
 } from "../validators/schemas.js";
 import { validate } from "../middlewares/validate.js";
 import { authenticate, admin } from "../middlewares/auth.js";
@@ -29,6 +31,8 @@ import {
   forgotPassword,
   restoreSession,
   changePassword,
+  sessions,
+  revokeSession,
   logout,
 } from "../controllers/authController.js";
 import { list, exportCsv } from "../controllers/historyController.js";
@@ -51,6 +55,7 @@ export function routes(mqtt) {
     legacyHeaders: false,
     message: { error: "Bạn đã thử đăng nhập nhiều lần. Vui lòng thử lại sau." },
   });
+  r.use("/auth", authOrigin);
   r.post("/auth/login", authLimit, validate(loginSchema), login);
   r.post("/auth/refresh", authLimit, validate(refreshSchema), refresh);
   r.post("/auth/signup", authLimit, validate(signupSchema), signup);
@@ -67,8 +72,17 @@ export function routes(mqtt) {
     authenticate,
     validate(passwordSchema),
     changePassword,
+    sessions,
+    revokeSession,
   );
   r.post("/auth/logout", authenticate, validate(refreshSchema), logout);
+  r.get("/auth/sessions", authenticate, sessions);
+  r.post(
+    "/auth/revoke-session",
+    authenticate,
+    validate(revokeSessionSchema),
+    revokeSession,
+  );
   r.get("/alerts", authenticate, alerts);
   r.post("/alerts/read", authenticate, validate(readAlertSchema), readAlert);
   r.use("/parking", parkingRoutes(mqtt));

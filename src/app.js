@@ -1,3 +1,4 @@
+import cookieParser from "cookie-parser";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -10,8 +11,9 @@ export function createApp(mqtt, { frontend } = {}) {
   app.disable("x-powered-by");
   app.use(
     helmet({ contentSecurityPolicy: frontend ? false : undefined }),
-    cors({ origin: config.origin }),
+    cors({ origin: config.origin, credentials:true }),
     express.json({ limit: "1mb" }),
+    cookieParser(),
   );
   app.use("/api", (_, res, next) => {
     res.setHeader("Cache-Control", "no-store");

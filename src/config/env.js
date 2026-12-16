@@ -1,10 +1,18 @@
-import dotenv from "dotenv";
+import { loadEnvironment } from "./loadEnv.js";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
-dotenv.config({ path: root + ".env", quiet: true });
-// Reuse the supplied configuration without copying credentials into source files.
-dotenv.config({ path: root + "cloud_hub/.env.local", quiet: true });
+loadEnvironment(root);
 export const config = {
+  jwtSecret: process.env.JWT_SECRET,
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET,
+  authEncryptionKey: process.env.AUTH_ENCRYPTION_KEY,
+  jwtIssuer: process.env.JWT_ISSUER || "sepcs",
+  jwtAccessTtl: Number(process.env.JWT_ACCESS_TTL || 900),
+  jwtRefreshTtl: Number(process.env.JWT_REFRESH_TTL || 604800),
+  cookieSecure: process.env.AUTH_COOKIE_SECURE
+    ? process.env.AUTH_COOKIE_SECURE === "true"
+    : (process.env.CLIENT_ORIGIN || "").startsWith("https://"),
+  cookieSameSite: process.env.AUTH_COOKIE_SAMESITE || "lax",
   port: Number(process.env.PORT || 3001),
   origin: process.env.CLIENT_ORIGIN || "http://127.0.0.1:3001",
   url: process.env.SUPABASE_URL,

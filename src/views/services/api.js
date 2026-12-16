@@ -1,6 +1,10 @@
 export const base = import.meta.env.VITE_API_URL || "";
 let session = null;
 let refreshing = null;
+let authStatus = "loading",
+  authError = "",
+  revision = 0,
+  restoring = null;
 const listeners = new Set();
 export function getSession() {
   return session;
@@ -9,17 +13,27 @@ export function subscribeSession(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+export function getAuthStatus() {
+  return authStatus;
+}
+export function getAuthError() {
+  return authError;
+}
 export function setSession(value) {
+  revision++;
   session = value;
+  authStatus = value ? "authenticated" : "guest";
+  authError = "";
   for (const listener of listeners) listener();
 }
-async function request(path, body, method, responseType) {
+async function request(path, body, method, responseType, tokenOverride) {
   const response = await fetch(base + "/api" + path, {
+    credentials: "include",
     method: method || (body === undefined ? "GET" : "POST"),
     headers: {
       "Content-Type": "application/json",
-      ...(session?.access_token
-        ? { Authorization: "Bearer " + session.access_token }
+      ...(tokenOverride || session?.access_token
+        ? { Authorization: "Bearer " + (tokenOverride || session.access_token) }
         : {}),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -45,29 +59,58 @@ async function request(path, body, method, responseType) {
   return data;
 }
 export async function api(path, body, options = {}) {
+  if (
+    restoring &&
+    ["/auth/login", "/auth/signup", "/auth/callback"].includes(path)
+  )
+    await restoring;
   const attemptedToken = session?.access_token;
+  const attemptedUserId = session?.user?.id;
   try {
     return await request(path, body, options.method, options.responseType);
   } catch (error) {
     if (
       error.status !== 401 ||
-      !session?.refresh_token ||
-      path.startsWith("/auth/")
+      !session?.access_token ||
+      [
+        "/auth/login",
+        "/auth/signup",
+        "/auth/refresh",
+        "/auth/callback",
+        "/auth/forgot-password",
+      ].includes(path)
     )
       throw error;
+    if (session?.user?.id !== attemptedUserId)
+      throw Object.assign(
+        new Error("Tài khoản đã thay đổi. Vui lòng thực hiện lại thao tác."),
+        { status: 401 },
+      );
     if (session.access_token !== attemptedToken)
       return request(path, body, options.method, options.responseType);
     if (!refreshing) {
       const original = session;
-      refreshing = request("/auth/refresh", {
-        refresh_token: session.refresh_token,
-      })
+      refreshing = request("/auth/refresh", {})
         .then((tokens) => {
+          if (tokens.user?.id && tokens.user.id !== original.user?.id) {
+            if (session?.access_token === original.access_token)
+              setSession(null);
+            throw Object.assign(
+              new Error(
+                "Tài khoản đăng nhập đã thay đổi. Vui lòng đăng nhập lại.",
+              ),
+              { status: 401 },
+            );
+          }
           if (session?.access_token === original.access_token)
             setSession({ ...session, ...tokens });
         })
         .catch((err) => {
-          if (session?.access_token === original.access_token) setSession(null);
+          if (
+            err.status === 401 &&
+            session?.access_token === original.access_token
+          )
+            setSession(null);
           throw err;
         })
         .finally(() => {
@@ -75,6 +118,11 @@ export async function api(path, body, options = {}) {
         });
     }
     await refreshing;
+    if (session?.user?.id !== attemptedUserId)
+      throw Object.assign(
+        new Error("Tài khoản đã thay đổi. Vui lòng thực hiện lại thao tác."),
+        { status: 401 },
+      );
     return request(path, body, options.method, options.responseType);
   }
 }
@@ -87,4 +135,40 @@ export async function downloadCsv(path, filename) {
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function completeAuthCallback() {
+  if (authStatus === "loading") setSession(null);
+}
+export async function restoreSession() {
+  if (restoring) return restoring;
+  const ticket = revision;
+  authStatus = "loading";
+  authError = "";
+  for (const listener of listeners) listener();
+  restoring = (async () => {
+    try {
+      const restored = await request("/auth/refresh", {});
+      const { profile } = await request(
+        "/profile",
+        undefined,
+        undefined,
+        undefined,
+        restored.access_token,
+      );
+      if (revision === ticket) setSession({ ...restored, profile });
+    } catch (error) {
+      if (revision !== ticket) return;
+      if (error.status === 401) {
+        setSession(null);
+        return;
+      }
+      authStatus = "error";
+      authError = error.message;
+      for (const listener of listeners) listener();
+    } finally {
+      restoring = null;
+    }
+  })();
+  return restoring;
 }

@@ -54,6 +54,20 @@ GRANT USAGE ON SCHEMA public TO authenticated;
 REVOKE UPDATE ON public.user_profiles FROM authenticated;
 GRANT SELECT, UPDATE (full_name, notify_email, alert_email, watched_slot) ON public.user_profiles TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.is_sepcs_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_profiles
+    WHERE id = auth.uid() AND role = 'admin'
+  );
+$$;
+GRANT EXECUTE ON FUNCTION public.is_sepcs_admin() TO authenticated;
+
 ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
 
 -- Người dùng đã đăng nhập đọc hồ sơ của chính mình; Admin đọc được hồ sơ để hỗ trợ/giám sát
@@ -146,19 +160,7 @@ CREATE INDEX IF NOT EXISTS idx_user_charging_history_user_time
 GRANT SELECT, INSERT, UPDATE ON public.user_charging_history TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.user_charging_history_id_seq TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.is_sepcs_admin()
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.user_profiles
-    WHERE id = auth.uid() AND role = 'admin'
-  );
-$$;
-GRANT EXECUTE ON FUNCTION public.is_sepcs_admin() TO authenticated;
+
 
 ALTER TABLE public.user_charging_history ENABLE ROW LEVEL SECURITY;
 

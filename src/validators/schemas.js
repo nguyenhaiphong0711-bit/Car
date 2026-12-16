@@ -18,9 +18,7 @@ export const signupSchema = Joi.object({
     .messages({ "any.only": "Mật khẩu nhập lại chưa khớp" })
     .required(),
 });
-export const refreshSchema = Joi.object({
-  refresh_token: Joi.string().max(8192).required(),
-});
+export const refreshSchema = Joi.object({});
 export const recoverySchema = Joi.object({ email: email.required() });
 export const callbackSchema = Joi.alternatives().try(
   Joi.object({
@@ -38,7 +36,6 @@ export const passwordSchema = Joi.object({
     .valid(Joi.ref("password"))
     .messages({ "any.only": "Mật khẩu nhập lại chưa khớp" })
     .required(),
-  refresh_token: Joi.string().max(8192).required(),
 });
 export const profileSchema = Joi.object({
   full_name: Joi.string().trim().max(120).allow("").required(),
@@ -118,3 +115,7 @@ export const photoSchema = Joi.object({
   reason: Joi.string().max(1000),
   ts: Joi.number().integer().min(0),
 }).unknown(true);
+
+export const revokeSessionSchema = Joi.object({
+  sessionId: Joi.string().guid().required(),
+});

@@ -12,7 +12,6 @@ export default function ChangePassword() {
       const current = getSession();
       const data = await api("/auth/password", {
         ...Object.fromEntries(new FormData(e.currentTarget)),
-        refresh_token: current.refresh_token,
       });
       setSession({ ...current, ...data });
       navigate("/profile", { replace: true });

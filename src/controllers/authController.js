@@ -1,53 +1,51 @@
+import { jwtSessionModel } from "../models/jwtSessionModel.js";
 import { userModel } from "../models/userModel.js";
+import { authService } from "../services/authService.js";
+import {
+  setRefreshCookie,
+  clearRefreshCookie,
+  refreshCookieName,
+  assertCookieConfigured,
+} from "../services/authCookieService.js";
+function sendSession(res, result, status = 200) {
+  setRefreshCookie(res, result.refreshToken, result.sessionExpires);
+  return res.status(status).json(result.body);
+}
 export async function login(req, res) {
-  const { email, password } = req.body || {};
-  if (typeof email !== "string" || typeof password !== "string")
-    return res.status(400).json({ error: "Thiếu email hoặc mật khẩu" });
-  const { data, error } = await userModel.signIn({
-    email,
-    password,
-  });
-  if (error)
+  authService.ensureConfigured();
+  assertCookieConfigured();
+  const { data, error } = await userModel.signIn(req.body);
+  if (error || !data?.session)
     return res.status(401).json({ error: "Thông tin đăng nhập không hợp lệ" });
-  res.json({
-    access_token: data.session.access_token,
-    refresh_token: data.session.refresh_token,
-    user: data.user,
-  });
-}
-export async function refresh(req, res) {
-  const { refresh_token } = req.body || {};
-  if (typeof refresh_token !== "string")
-    return res.status(400).json({ error: "Thiếu refresh token" });
-  const { data, error } = await userModel.refresh(refresh_token);
-  if (error) return res.status(401).json({ error: "Phiên đăng nhập hết hạn" });
-  res.json({
-    access_token: data.session.access_token,
-    refresh_token: data.session.refresh_token,
-  });
-}
-
-function sessionResponse(data) {
-  return {
-    access_token: data.session.access_token,
-    refresh_token: data.session.refresh_token,
-    user: data.user,
-  };
+  return sendSession(res, await authService.issue(data));
 }
 export async function signup(req, res) {
+  authService.ensureConfigured();
+  assertCookieConfigured();
   const { data, error } = await userModel.signup(req.body);
   if (error)
     return res.status(400).json({
       error: "Không tạo được tài khoản. Kiểm tra thông tin hoặc thử lại sau.",
     });
-  res.status(201).json(
-    data.session
-      ? sessionResponse(data)
-      : {
-          message:
-            "Nếu thông tin hợp lệ, bạn sẽ nhận được email xác nhận tài khoản.",
-        },
-  );
+  if (data.session) return sendSession(res, await authService.issue(data), 201);
+  res.status(201).json({
+    message: "Nếu thông tin hợp lệ, bạn sẽ nhận được email xác nhận tài khoản.",
+  });
+}
+export async function refresh(req, res) {
+  if (!req.cookies?.[refreshCookieName]) {
+    return res.status(401).json({ error: "Chưa có phiên đăng nhập" });
+  }
+  try {
+    assertCookieConfigured();
+    return sendSession(
+      res,
+      await authService.refresh(req.cookies?.[refreshCookieName]),
+    );
+  } catch (error) {
+    if (error.status === 401) clearRefreshCookie(res);
+    throw error;
+  }
 }
 export async function forgotPassword(req, res) {
   const { error } = await userModel.recover(req.body.email);
@@ -60,16 +58,34 @@ export async function forgotPassword(req, res) {
   });
 }
 export async function restoreSession(req, res) {
+  authService.ensureConfigured();
+  assertCookieConfigured();
   const { data, error } = await userModel.restore(req.body);
   if (error || !data?.session)
     return res
       .status(401)
       .json({ error: "Liên kết không hợp lệ hoặc đã hết hạn" });
-  res.json(sessionResponse(data));
+  return sendSession(res, await authService.issue(data));
 }
 export async function changePassword(req, res) {
-  const { error, session } = await userModel.changePassword(
-    { access_token: req.token, refresh_token: req.body.refresh_token },
+  assertCookieConfigured();
+  const cookie = req.cookies?.[refreshCookieName];
+  // Bind the refresh cookie to the authenticated Node session before rotating it.
+  authService.refreshProviderToken(cookie, req.sessionId, req.user.id);
+  const result = await authService.refresh(cookie);
+  setRefreshCookie(res, result.refreshToken, result.sessionExpires);
+  const providerAccess = authService.accessProviderToken(
+    result.body.access_token,
+    req.sessionId,
+    req.user.id,
+  );
+  const providerRefresh = authService.refreshProviderToken(
+    result.refreshToken,
+    req.sessionId,
+    req.user.id,
+  );
+  const { error } = await userModel.changePassword(
+    { access_token: providerAccess, refresh_token: providerRefresh },
     req.body.password,
     req.user.id,
   );
@@ -78,21 +94,34 @@ export async function changePassword(req, res) {
       error:
         "Không đổi được mật khẩu. Kiểm tra yêu cầu mật khẩu của tài khoản.",
     });
-  res.json({
-    access_token: session.access_token,
-    refresh_token: session.refresh_token,
-    message: "Đã đổi mật khẩu.",
-  });
+  res.json({ ...result.body, message: "Đã đổi mật khẩu." });
 }
 export async function logout(req, res) {
-  const { error } = await userModel.logout(
-    { access_token: req.token, refresh_token: req.body.refresh_token },
+  await authService.logout(
+    req.token,
+    req.sessionId,
+    req.cookies?.[refreshCookieName],
     req.user.id,
   );
-  if (error)
-    return res.status(400).json({
-      error:
-        "Không thu hồi được phiên. Phiên trên trình duyệt vẫn có thể đóng.",
-    });
+  clearRefreshCookie(res);
   res.json({ ok: true });
+}
+
+export async function sessions(req, res) {
+  const data = await jwtSessionModel.list(req.token);
+  res.json({
+    data: data.map((row) => ({ ...row, current: row.id === req.sessionId })),
+  });
+}
+export async function revokeSession(req, res) {
+  const found = await authService.revokeSession(
+    req.token,
+    req.body.sessionId,
+    req.user.id,
+  );
+  if (!found)
+    return res.status(404).json({ error: "Không tìm thấy phiên đăng nhập" });
+  const current = req.body.sessionId === req.sessionId;
+  if (current) clearRefreshCookie(res);
+  res.json({ ok: true, current });
 }

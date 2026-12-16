@@ -1,3 +1,4 @@
+import { authService } from "../../src/services/authService.js";
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
@@ -14,6 +15,8 @@ const mqtt = {
 };
 const app = createApp(mqtt);
 test("signup uses Joi before calling the provider", async (t) => {
+  const configured = mock.method(authService, "ensureConfigured", () => {});
+  t.after(() => configured.mock.restore());
   const stub = mock.method(userModel, "signup", async () => ({
     data: { session: null },
     error: null,
@@ -48,6 +51,8 @@ test("recovery response does not expose account existence", async (t) => {
   assert.match(result.body.message, /Nếu email đã đăng ký/);
 });
 test("callback never accepts an unverified provider session", async (t) => {
+  const configured = mock.method(authService, "ensureConfigured", () => {});
+  t.after(() => configured.mock.restore());
   const stub = mock.method(userModel, "restore", async () => ({
     data: null,
     error: Error("invalid"),
@@ -65,12 +70,11 @@ test("password change requires authentication and Joi password confirmation", as
       await request(app).post("/api/auth/password").send({
         password: "secret1",
         confirm_password: "secret1",
-        refresh_token: "refresh",
       })
     ).status,
     401,
   );
-  const stub = mock.method(userModel, "verify", async () => ({
+  const stub = mock.method(authService, "authenticate", async () => ({
     data: { user: { id: "user1" } },
     error: null,
   }));
@@ -81,12 +85,11 @@ test("password change requires authentication and Joi password confirmation", as
     .send({
       password: "secret1",
       confirm_password: "mismatch",
-      refresh_token: "refresh",
     });
   assert.equal(result.status, 400);
 });
 test("profile validation prevents self promotion", async (t) => {
-  const stub = mock.method(userModel, "verify", async () => ({
+  const stub = mock.method(authService, "authenticate", async () => ({
     data: { user: { id: "user1" } },
     error: null,
   }));
@@ -104,7 +107,7 @@ test("profile validation prevents self promotion", async (t) => {
   assert.equal(result.status, 400);
 });
 test("new administrative endpoints reject normal users", async (t) => {
-  const verify = mock.method(userModel, "verify", async () => ({
+  const verify = mock.method(authService, "authenticate", async () => ({
     data: { user: { id: "user1" } },
     error: null,
   }));
@@ -150,7 +153,7 @@ test("camera store restricts slot count and accepts only image data URLs", () =>
 test("administrative review checks live device state before updating a command", async (t) => {
   const { commandModel } = await import("../../src/models/commandModel.js");
   const { telemetry } = await import("./fixtures.js");
-  const verify = mock.method(userModel, "verify", async () => ({
+  const verify = mock.method(authService, "authenticate", async () => ({
     data: { user: { id: "admin" } },
     error: null,
   }));

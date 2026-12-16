@@ -7,9 +7,9 @@ import Signup from "./pages/Signup";
 import ForgotPassword from "./pages/ForgotPassword";
 import AuthCallback from "./pages/AuthCallback";
 import ChangePassword from "./pages/ChangePassword";
-import { api } from "./services/api";
-import React from "react";
-import { NavLink, Routes, Route } from "react-router-dom";
+import { api, restoreSession, completeAuthCallback } from "./services/api";
+import React, { useEffect, useState } from "react";
+import { NavLink, Routes, Route, useLocation } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 import History from "./pages/History";
 import Login from "./pages/Login";
@@ -22,6 +22,12 @@ import { useSession } from "./hooks/useSession";
 import { setSession } from "./services/api";
 export default function App() {
   const session = useSession();
+  const location = useLocation();
+  const [logoutError, setLogoutError] = useState("");
+  useEffect(() => {
+    if (location.pathname === "/auth/callback") completeAuthCallback();
+    else restoreSession();
+  }, []);
   useAlerts();
   const admin = session?.profile?.role === "admin";
   const links = [
@@ -59,18 +65,18 @@ export default function App() {
           <button
             onClick={async () => {
               try {
-                await api("/auth/logout", {
-                  refresh_token: session.refresh_token,
-                });
-              } catch {
-              } finally {
+                await api("/auth/logout", {});
                 setSession(null);
+                setLogoutError("");
+              } catch (error) {
+                setLogoutError(error.message);
               }
             }}
           >
             Đăng xuất
           </button>
         )}
+        {logoutError && <p role="alert">{logoutError}</p>}
         <small>Giám sát bãi đỗ và sạc điện</small>
       </aside>
       <main>

@@ -1,3 +1,4 @@
+import SessionList from "../components/SessionList";
 import { Link } from "react-router-dom";
 import React, { useState } from "react";
 import { useSession } from "../hooks/useSession";
@@ -78,6 +79,7 @@ export default function Profile() {
         <button disabled={busy}>Lưu hồ sơ</button>
         <p role="status">{message}</p>
       </form>
+      <SessionList />
     </>
   );
 }

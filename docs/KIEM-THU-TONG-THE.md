@@ -3,8 +3,8 @@
 Chuẩn bị một lần trước khi kiểm tra với dữ liệu và thiết bị thật.
 
 1. Cài Node.js 22 trở lên, Yarn 1.22.22 và chạy `yarn install --frozen-lockfile` ở thư mục gốc.
-2. Tạo `.env` từ `.env.example`, điền cấu hình Supabase và MQTT hiện có. Node và Python cũng đọc file `cloud_hub/.env.local` cũ nếu bạn giữ lại.
-3. Chạy các migration 001 đến 005 theo thứ tự trong Supabase SQL Editor. Nếu database mới, tạo schema lịch sử và hồ sơ bằng các file SQL trong cloud_hub trước.
+2. Chạy `yarn auth:keys`, chép các khóa vào `.env` riêng, điền cấu hình Supabase và MQTT hiện có. Node và Python cũng đọc file `cloud_hub/.env.local` cũ nếu bạn giữ lại.
+3. Chạy các migration 001 đến 007 theo thứ tự trong Supabase SQL Editor. Nếu database mới, tạo schema lịch sử và hồ sơ bằng các file SQL trong cloud_hub trước.
 4. Trong Supabase Authentication, đặt Site URL bằng CLIENT_ORIGIN và thêm `CLIENT_ORIGIN/auth/callback` vào Redirect URLs.
 5. Dùng tài khoản admin đã có. Nếu database mới chưa có admin, sau khi đăng ký tài khoản hãy dùng SQL Editor để gán role admin cho đúng hồ sơ của bạn. Ứng dụng không tự cấp admin cho tài khoản đăng ký mới.
 6. Chép model Camera từ gói gốc vào `camera_vision/models` và cấu hình camera theo mô hình đang dùng.
@@ -27,7 +27,7 @@ Dùng bảng sau để kiểm tra theo từng vai trò.
 | Phạm vi | Kết quả cần thấy |
 | --- | --- |
 | Khách | Xem được bốn ô và sơ đồ. Không có dữ liệu thì hiển thị chưa trực tuyến. Các trang cá nhân yêu cầu đăng nhập. |
-| Tài khoản | Đăng ký nhận email xác nhận, đăng nhập, quên mật khẩu và đổi mật khẩu qua callback. Token không còn trên URL sau xử lý. |
+| Tài khoản | Reload trang vẫn giữ phiên qua cookie HttpOnly. Đăng xuất thu hồi JWT của phiên. Có thể xem và thu hồi các phiên trong hồ sơ. Đăng ký nhận email xác nhận, đăng nhập, quên mật khẩu và đổi mật khẩu qua callback. Token không còn trên URL sau xử lý. |
 | Đặt chỗ | Một người giữ tối đa một ô. Tài khoản khác không thể giành hoặc hủy chỗ của người đang giữ. Chỗ hết hạn sau 5 phút. |
 | Phiên cá nhân | Mở phiên khi thiết bị xác nhận có xe và đủ điều kiện hiện có trong firmware. Cùng mã yêu cầu không tạo thêm phiên hoặc gửi thêm lệnh. |
 | Thiết bị | PUBLISHED thể hiện broker nhận bản tin. Kiểm tra trạng thái và công suất từ telemetry để xác định đang sạc hay đã dừng. |

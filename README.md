@@ -56,7 +56,7 @@ yarn start
 
 Express phục vụ React trong `dist/`, API và Socket.IO trên cùng cổng. Cấu hình kết nối chỉ nằm trong `.env`. Nếu còn file `cloud_hub/.env.local` từ gói gốc, Node và Python vẫn đọc nó làm cấu hình dự phòng.
 
-Trước khi dùng đầy đủ nghiệp vụ, chạy các file `database/migrations/001_parking.sql`, `002_history_and_review.sql`, `003_user_alerts.sql`, `004_admin_users.sql`, `005_measured_sessions.sql` theo thứ tự trong Supabase SQL Editor. Các migration đã được thử trên PostgreSQL cục bộ, chưa áp dụng vào database trực tuyến. Các bảng lịch sử cũ được giữ nguyên. Nếu tạo Supabase mới, cần tạo schema lịch sử và hồ sơ bằng hai file SQL trong cloud_hub trước, như hướng dẫn chi tiết.
+Trước khi dùng đầy đủ nghiệp vụ, chạy các file `database/migrations/001_parking.sql`, `002_history_and_review.sql`, `003_user_alerts.sql`, `004_admin_users.sql`, `005_measured_sessions.sql`, `006_node_jwt_sessions.sql`, `007_private_history_reads.sql` theo thứ tự trong Supabase SQL Editor. Các migration đã được thử trên PostgreSQL cục bộ, chưa áp dụng vào database trực tuyến. Các bảng lịch sử cũ được giữ nguyên. Nếu tạo Supabase mới, cần tạo schema lịch sử và hồ sơ bằng hai file SQL trong cloud_hub trước, như hướng dẫn chi tiết.
 
 Các phần web đã có trong bản hiện tại.
 
@@ -70,7 +70,7 @@ Các phần web đã có trong bản hiện tại.
 
 Validation sử dụng Joi. Tìm kiếm lịch sử và tài khoản dùng regex PostgreSQL `~*`, có escape ký tự đặc biệt và bind tham số. Không nhận đoạn SQL từ trình duyệt. Dự án dùng `yarn.lock`, không dùng package-lock hoặc Zod.
 
-Trong Supabase Authentication, đặt Site URL theo CLIENT_ORIGIN và thêm URL `CLIENT_ORIGIN/auth/callback` vào Redirect URLs để email xác nhận/khôi phục quay lại đúng ứng dụng. Các trang callback xử lý phiên và xóa token khỏi URL. Token chỉ giữ trong bộ nhớ trình duyệt.
+Trong Supabase Authentication, đặt Site URL theo CLIENT_ORIGIN và thêm URL `CLIENT_ORIGIN/auth/callback` vào Redirect URLs để email xác nhận/khôi phục quay lại đúng ứng dụng. Các trang callback xử lý phiên và xóa token khỏi URL. Access JWT do Node.js ký được giữ trong RAM. Refresh JWT ở cookie HttpOnly, ứng dụng tự khôi phục phiên sau khi tải lại trang. Đăng xuất thu hồi phiên trong database.
 
 Mức pin mục tiêu chỉ lưu trong hồ sơ vì thiết bị chưa đo SOC. PUBLISHED chỉ thể hiện broker đã nhận bản tin. REVIEWED ghi nhận admin đã đối chiếu trạng thái, không thay thế ACK của firmware. Thông báo trình duyệt chưa hỗ trợ push sau khi đóng ứng dụng. Sơ đồ bãi là minh họa bốn ô, không phải tọa độ camera.
 
@@ -90,3 +90,5 @@ Chi tiết nghiệp vụ và giới hạn phần cứng nằm trong [hướng d�
 Migration 005 cho phép để trống các số đo còn thiếu trong lịch sử sạc. Hub mới không tự gán SOC hoặc quy đổi phần trăm PWM thành kWh. Chỉ tính chênh lệch điện năng khi thiết bị cung cấp cả hai số đo bộ đếm energy_kwh_total hợp lệ. Bản ghi cũ giữ nguyên và có nhãn legacy vì có thể chứa số ước tính từ phiên bản trước.
 
 Khi kiểm tra cả hệ thống, dùng [hướng dẫn kiểm thử tổng thể](docs/KIEM-THU-TONG-THE.md) để chuẩn bị cấu hình một lần và kiểm tra các luồng theo vai trò.
+
+Đăng nhập và đăng ký sử dụng JWT riêng của Node.js. Chạy `yarn auth:keys` để tạo khóa cho `.env` và đọc [hướng dẫn JWT](docs/XAC-THUC-JWT.md) trước khi chạy với database thật.

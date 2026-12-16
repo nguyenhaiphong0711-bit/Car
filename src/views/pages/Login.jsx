@@ -27,7 +27,7 @@ export default function Login() {
   return (
     <>
       <h1>Đăng nhập</h1>
-      <p>Sử dụng tài khoản Supabase hiện có của bạn.</p>
+      <p>Đăng nhập để quản lý ô đỗ và phiên sạc của bạn.</p>
       <form className="panel" onSubmit={submit}>
         <label>
           Email

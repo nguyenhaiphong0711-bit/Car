@@ -6,13 +6,13 @@ Web được gom thành một dự án Express MVC có React ở `src/views`. Ch
 
 Yêu cầu Node.js 22 trở lên. Chạy `yarn install --frozen-lockfile` rồi `yarn dev`. Mở http://127.0.0.1:3001. Node chạy Express và gắn Vite middleware trong cùng tiến trình để phục vụ React. Nodemon theo dõi backend, Vite cập nhật giao diện khi sửa View.
 
-Chép `.env.example` thành `.env`, điền `SUPABASE_URL` và `SUPABASE_KEY`. Node và Python Hub cũng đọc `cloud_hub/.env.local` làm dự phòng nếu file riêng đó tồn tại. Biến môi trường hệ thống được ưu tiên, tiếp theo là `.env`, rồi cấu hình Hub cũ. Không đặt key đặc quyền trong biến `VITE_`. Các API người dùng sử dụng JWT của chính người đăng nhập và chính sách RLS. Bản này không cần service-role key cho nghiệp vụ bãi đỗ.
+Chép `.env.example` thành `.env`, điền `SUPABASE_URL` và `SUPABASE_KEY`. Node và Python Hub cũng đọc `cloud_hub/.env.local` làm dự phòng nếu file riêng đó tồn tại. Biến môi trường hệ thống được ưu tiên, tiếp theo là giá trị khác rỗng trong `.env`, rồi cấu hình Hub cũ. Ô cấu hình trống trong file mẫu sẽ dùng giá trị cũ nếu có. Không đặt key đặc quyền trong biến `VITE_`. Các API người dùng sử dụng JWT riêng do Node ký. Backend duy trì thông tin provider đã mã hóa để áp dụng RLS của Supabase theo người dùng. Bản này không cần service-role key cho nghiệp vụ bãi đỗ.
 
 `src/routes` định tuyến request qua middleware đến controller. Controller gọi service cho nghiệp vụ hoặc model cho dữ liệu. Các truy vấn Supabase nằm trong `src/models`. React View gọi API cùng origin qua `src/views/services/api.js`. `server.js` là điểm khởi chạy, `src/app.js` cấu hình Express.
 
 ## Cài dữ liệu bãi đỗ trên Supabase
 
-Nếu dùng database gốc đã hoạt động, giữ nguyên các bảng hiện có. Nếu khởi tạo dự án Supabase mới, chạy `cloud_hub/supabase_schema.sql` rồi `cloud_hub/supabase_auth_roles.sql` để tạo bảng lịch sử và hồ sơ. Sau đó mở Supabase SQL Editor bằng tài khoản có quyền sửa schema và chạy lần lượt `database/migrations/001_parking.sql`, `002_history_and_review.sql`, `003_user_alerts.sql`, `004_admin_users.sql`, `005_measured_sessions.sql`.
+Nếu dùng database gốc đã hoạt động, giữ nguyên các bảng hiện có. Nếu khởi tạo dự án Supabase mới, chạy `cloud_hub/supabase_schema.sql` rồi `cloud_hub/supabase_auth_roles.sql` để tạo bảng lịch sử và hồ sơ. Sau đó mở Supabase SQL Editor bằng tài khoản có quyền sửa schema và chạy lần lượt `database/migrations/001_parking.sql`, `002_history_and_review.sql`, `003_user_alerts.sql`, `004_admin_users.sql`, `005_measured_sessions.sql`, `006_node_jwt_sessions.sql`, `007_private_history_reads.sql`.
 
 Migration 001 thêm bốn bảng `sepcs_parking_slots`, `sepcs_parking_sessions`, `sepcs_device_commands`, `sepcs_parking_requests`. Có thể chạy lại migration này. Các bảng telemetry và phiên sạc cũ không bị sửa. RLS giới hạn người dùng đọc phiên, lệnh và mã yêu cầu của chính mình. Bảng slot không được ghi trực tiếp từ client. Các function kiểm tra `auth.uid()`, dùng khóa transaction để xử lý tranh chấp và cùng mã yêu cầu chỉ tạo một kết quả.
 
@@ -32,7 +32,7 @@ Thông tin phiên mới chỉ ghi nhận yêu cầu sử dụng ô đỗ. `reque
 | --- | --- | --- | --- |
 | GET | /api/health | Công khai | Cấu hình và trạng thái kết nối |
 | GET | /api/state | Công khai | Telemetry gần nhất và độ mới |
-| POST | /api/auth/login | Công khai, có giới hạn tần suất | Đăng nhập Supabase |
+| POST | /api/auth/login | Công khai, có giới hạn tần suất | Đăng nhập và cấp JWT Node |
 | POST | /api/auth/refresh | Công khai, có giới hạn tần suất | Làm mới token |
 | POST | /api/auth/signup, /api/auth/forgot-password, /api/auth/callback | Công khai, có giới hạn tần suất | Đăng ký, khôi phục và xác minh phiên |
 | POST | /api/auth/password, /api/auth/logout | Đăng nhập | Đổi mật khẩu, thu hồi phiên |
@@ -40,7 +40,7 @@ Thông tin phiên mới chỉ ghi nhận yêu cầu sử dụng ô đỗ. `reque
 | GET | /api/telemetry/export, /api/sessions/export, /api/safety/export | Admin | CSV theo bộ lọc |
 | GET, POST | /api/commands, /api/commands/review | Admin | Đối chiếu lệnh có nhật ký |
 | GET, POST | /api/users, /api/users/role | Admin | Tài khoản và phân quyền |
-| GET | /api/auth/me | Đăng nhập | Danh tính từ Supabase Auth |
+| GET | /api/auth/me | Đăng nhập | Danh tính từ phiên JWT Node |
 | GET, PATCH | /api/profile | Đăng nhập | Đọc và sửa hồ sơ của mình |
 | GET | /api/parking/bootstrap | Đăng nhập | Slot, phiên và lệnh cá nhân |
 | POST | /api/parking/reserve | Đăng nhập | Giữ chỗ 5 phút |
@@ -52,7 +52,7 @@ Thông tin phiên mới chỉ ghi nhận yêu cầu sử dụng ô đỗ. `reque
 | POST | /api/control | Admin | Điều khiển phần cứng |
 | GET | /api/camera/health, /api/camera/slots | Admin | Trạng thái Python Hub |
 
-Các request thay đổi bãi đỗ nhận `slotId`, `requestId` UUID và `targetSoc` số nguyên từ 1 đến 100, mặc định 80. Dùng lại cùng `requestId` khi chưa rõ kết quả. Cùng mã nhưng khác nội dung trả 409. Backend giữ kết quả yêu cầu trong database. Trình duyệt giữ mã yêu cầu trong sessionStorage, còn access/refresh token chỉ ở RAM và tải lại trang cần đăng nhập lại. Các yêu cầu hết hạn đồng thời dùng chung một lần refresh.
+Các request thay đổi bãi đỗ nhận `slotId`, `requestId` UUID và `targetSoc` số nguyên từ 1 đến 100, mặc định 80. Dùng lại cùng `requestId` khi chưa rõ kết quả. Cùng mã nhưng khác nội dung trả 409. Backend giữ kết quả yêu cầu trong database. Trình duyệt giữ mã yêu cầu trong sessionStorage, còn access JWT giữ ở RAM, refresh JWT ở cookie HttpOnly và tải lại trang tự khôi phục phiên. Các yêu cầu hết hạn đồng thời dùng chung một lần refresh.
 
 ## MQTT và lệnh thiết bị
 
@@ -101,3 +101,5 @@ Sơ đồ bãi trong React minh họa bốn ô và trạng thái thật từ tel
 Mã web và migration đã được kiểm thử tự động. Chưa thể áp dụng các migration lên Supabase trực tuyến, kiểm tra email gửi thật, bắt tay camera/UDP hoặc thử lệnh phần cứng vì môi trường chưa có quyền quản trị database và thiết bị. Không tạo số liệu SOC hay điện năng giả. Cần cảm biến/thiết bị và protocol ACK phù hợp nếu muốn bổ sung đo SOC, tự ngắt theo SOC hoặc xác nhận từng commandId.
 
 Migration 005 cho phép để trống các số đo còn thiếu trong lịch sử sạc. Hub mới không tự gán SOC hoặc quy đổi phần trăm PWM thành kWh. Chỉ tính chênh lệch điện năng khi thiết bị cung cấp cả hai số đo bộ đếm energy_kwh_total hợp lệ. Bản ghi cũ giữ nguyên và có nhãn legacy vì có thể chứa số ước tính từ phiên bản trước.
+
+Luồng xác thực hiện dùng JWT do Node phát hành, lưu trạng thái phiên qua migration 006. Xem XAC-THUC-JWT.md để cấu hình khóa và API cookie.

@@ -29,10 +29,15 @@ async function setup(page, role = "user") {
     if (path === "/api/auth/login")
       body = {
         access_token: "test-token",
-        refresh_token: "test-refresh",
         user,
       };
     else if (path === "/api/profile") body = { profile: { ...profile, role } };
+    else if (path === "/api/auth/refresh")
+      return route.fulfill({
+        status: 401,
+        json: { error: "No active session" },
+      });
+    else if (path === "/api/auth/sessions") body = { data: [] };
     else if (path === "/api/state") body = { online: false, payload: null };
     else if (path === "/api/parking/bootstrap")
       body = {
@@ -152,7 +157,7 @@ test("parallel expired requests refresh the session once", async ({ page }) => {
     refreshes++;
     await new Promise((r) => setTimeout(r, 40));
     return route.fulfill({
-      json: { access_token: "new-token", refresh_token: "new-refresh" },
+      json: { access_token: "new-token", token_type: "Bearer" },
     });
   });
   await page.route("**/api/profile", (route) =>
@@ -214,14 +219,13 @@ test("recovery callback removes credentials from URL and opens password form", a
     route.fulfill({
       json: {
         access_token: "recovery-access",
-        refresh_token: "recovery-refresh",
         user,
       },
     }),
   );
   await page.route("**/api/auth/password", (route) =>
     route.fulfill({
-      json: { access_token: "new-access", refresh_token: "new-refresh" },
+      json: { access_token: "new-access", token_type: "Bearer" },
     }),
   );
   await page.goto(
@@ -377,4 +381,192 @@ test("administrator can record a command review without sending a new command", 
   ).toHaveCount(0);
   expect(submitted.commandId).toBe(id);
   expect(submitted.expected).toBe("UNKNOWN");
+});
+
+test("HttpOnly refresh cookie restores login after reloading a protected page", async ({
+  page,
+}) => {
+  await setup(page);
+  let refreshes = 0;
+  await page.route("**/api/auth/login", (route) =>
+    route.fulfill({
+      headers: {
+        "Set-Cookie":
+          "sepcs_refresh=browser-test; Path=/api/auth; HttpOnly; SameSite=Lax",
+      },
+      json: {
+        access_token: "node-access-in-memory",
+        token_type: "Bearer",
+        user,
+      },
+    }),
+  );
+  await page.route("**/api/auth/refresh", (route) => {
+    if (
+      !route.request().headers().cookie?.includes("sepcs_refresh=browser-test")
+    )
+      return route.fulfill({ status: 401, json: { error: "No session" } });
+    refreshes++;
+    return route.fulfill({
+      json: {
+        access_token: "node-access-restored",
+        token_type: "Bearer",
+        user,
+      },
+    });
+  });
+  await login(page);
+  expect(await page.evaluate(() => document.cookie)).not.toContain(
+    "sepcs_refresh",
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Bãi đỗ của bạn", exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL("/parking");
+  expect(refreshes).toBe(1);
+  const stored = await page.evaluate(async () => {
+    const { getSession } = await import("/src/views/services/api.js");
+    return {
+      session: getSession(),
+      localStorage: JSON.stringify({ ...localStorage }),
+      sessionStorage: JSON.stringify({ ...sessionStorage }),
+    };
+  });
+  expect(stored.session.access_token).toBe("node-access-restored");
+  expect(stored.session.refresh_token).toBeUndefined();
+  expect(stored.localStorage).not.toContain("node-access-restored");
+  expect(stored.sessionStorage).not.toContain("node-access-restored");
+});
+test("logout clears the cookie and a later reload stays logged out", async ({
+  page,
+}) => {
+  await setup(page);
+  let submitted;
+  await page.route("**/api/auth/login", (route) =>
+    route.fulfill({
+      headers: {
+        "Set-Cookie":
+          "sepcs_refresh=browser-test; Path=/api/auth; HttpOnly; SameSite=Lax",
+      },
+      json: { access_token: "node-access", user },
+    }),
+  );
+  await page.route("**/api/auth/refresh", (route) =>
+    route.request().headers().cookie?.includes("sepcs_refresh=browser-test")
+      ? route.fulfill({ json: { access_token: "restored-access", user } })
+      : route.fulfill({ status: 401, json: { error: "No session" } }),
+  );
+  await page.route("**/api/auth/logout", (route) => {
+    submitted = route.request().postDataJSON();
+    return route.fulfill({
+      headers: {
+        "Set-Cookie":
+          "sepcs_refresh=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0",
+      },
+      json: { ok: true },
+    });
+  });
+  await login(page);
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await expect(page).toHaveURL("/login");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Đăng nhập", exact: true }),
+  ).toBeVisible();
+  expect(submitted).toEqual({});
+  expect(
+    (await page.context().cookies()).some((c) => c.name === "sepcs_refresh"),
+  ).toBe(false);
+});
+test("temporary session restoration errors can be retried without losing the page", async ({
+  page,
+}) => {
+  await setup(page);
+  let available = false;
+  await page.route("**/api/auth/refresh", (route) =>
+    available
+      ? route.fulfill({ json: { access_token: "restored-access", user } })
+      : route.fulfill({
+          status: 503,
+          json: { error: "Database chưa sẵn sàng" },
+        }),
+  );
+  await page.goto("/parking");
+  await expect(page.getByRole("alert")).toHaveText("Database chưa sẵn sàng");
+  await expect(page).toHaveURL("/parking");
+  available = true;
+  await page.getByRole("button", { name: "Thử lại kết nối" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Bãi đỗ của bạn", exact: true }),
+  ).toBeVisible();
+});
+test("the user can revoke their current session from the profile", async ({
+  page,
+}) => {
+  await setup(page);
+  const id = "44444444-4444-4444-8444-444444444444";
+  let submitted;
+  await page.route("**/api/auth/sessions", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id,
+            current: true,
+            created_at: "2026-12-16T12:00:00Z",
+            expires_at: "2026-12-23T12:00:00Z",
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/auth/revoke-session", (route) => {
+    submitted = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true, current: true } });
+  });
+  await login(page);
+  await page.getByRole("link", { name: "Hồ sơ", exact: true }).click();
+  await expect(page.getByText("Phiên hiện tại", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Đăng xuất phiên", exact: true })
+    .click();
+  await expect(page).toHaveURL("/login");
+  expect(submitted.sessionId).toBe(id);
+});
+
+test("refresh never retries an old account request under another account", async ({
+  page,
+}) => {
+  await setup(page);
+  await login(page);
+  let profileRequests = 0;
+  await page.route("**/api/profile", (route) => {
+    profileRequests++;
+    return route.fulfill({ status: 401, json: { error: "Expired" } });
+  });
+  await page.route("**/api/auth/refresh", (route) =>
+    route.fulfill({
+      json: {
+        access_token: "other-account-access",
+        user: {
+          id: "22222222-2222-4222-8222-222222222222",
+          email: "other@example.test",
+        },
+      },
+    }),
+  );
+  const result = await page.evaluate(async () => {
+    const { api, getSession } = await import("/src/views/services/api.js");
+    try {
+      await api("/profile");
+      return { failed: false };
+    } catch (error) {
+      return { failed: true, status: error.status, session: getSession() };
+    }
+  });
+  expect(result.failed).toBe(true);
+  expect(result.status).toBe(401);
+  expect(result.session).toBe(null);
+  expect(profileRequests).toBe(1);
 });
