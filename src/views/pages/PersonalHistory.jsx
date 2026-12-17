@@ -1,3 +1,4 @@
+import { metric } from "../services/sessionMetrics";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import HistoryTemplate from "../original/HistoryTemplate";
@@ -39,6 +40,13 @@ export default function PersonalHistory() {
         (Date.parse(s.ended_at) - Date.parse(s.requested_at)) / 60000,
       ),
     );
+  const measured = rows.filter(
+    (s) =>
+      s.energy_kwh !== null &&
+      s.energy_kwh !== undefined &&
+      s.energy_valid !== false &&
+      Number.isFinite(Number(s.energy_kwh)),
+  );
   const b = {
     "uh-col-soc": { children: "Pin mục tiêu" },
     "uh-col-dur": { children: "Thời lượng phiên" },
@@ -50,7 +58,15 @@ export default function PersonalHistory() {
     "btn-uh-refresh": { disabled: busy, onClick: load },
     "uh-total": { children: rows.length },
     "uh-active": { children: rows.filter((s) => !s.ended_at).length },
-    "uh-energy": { children: "—" },
+    "uh-energy": {
+      children: measured.length
+        ? metric(
+            measured.reduce((sum, s) => sum + Number(s.energy_kwh), 0),
+            "kWh",
+            3,
+          )
+        : "—",
+    },
     "uh-avg-dur": {
       children: durations.length
         ? `${Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)}p`
@@ -74,9 +90,26 @@ export default function PersonalHistory() {
               ? `${Math.max(0, Math.round((Date.parse(s.ended_at) - Date.parse(s.requested_at)) / 60000))}p`
               : "—"}
           </td>
-          <td>—</td>
-          <td>—</td>
-          <td>{s.ended_at ? "Đã đóng" : "Đang mở"}</td>
+          <td>
+            {s.energy_valid === false
+              ? "Không đủ dữ liệu"
+              : metric(s.energy_kwh, "kWh", 3)}
+          </td>
+          <td>{metric(s.max_temp_c, "°C")}</td>
+          <td>
+            {s.ended_at
+              ? s.end_reason === "VEHICLE_DEPARTED"
+                ? "Tự đóng: xe đã rời ô"
+                : "Đã đóng"
+              : "Đang mở"}
+            <br />
+            {s.charging_started_at && (
+              <small>
+                Đã quan sát sạc {Math.floor(Number(s.charging_seconds) || 0)}{" "}
+                giây{s.measurement_complete === false ? " · Có gián đoạn" : ""}
+              </small>
+            )}
+          </td>
         </tr>
       )),
     },
@@ -96,8 +129,9 @@ export default function PersonalHistory() {
     <>
       <HistoryTemplate bindings={b} />
       <p className="wrap text-muted">
-        Thống kê tối đa 50 phiên gần nhất. Thời lượng tính từ lúc yêu cầu mở
-        phiên, không phải thời gian thực sạc. Số đo điện năng và pin thực tế
+        Thống kê tối đa 50 phiên gần nhất. Điện năng hiển thị chỉ gồm các khoảng
+        có bộ đếm đo thật, không quy đổi từ PWM. Thời lượng tính từ lúc yêu cầu
+        mở phiên, không phải thời gian thực sạc. Số đo điện năng và pin thực tế
         chưa có sẽ để trống.
       </p>
       {error && (

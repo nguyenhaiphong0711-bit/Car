@@ -45,6 +45,8 @@ export function parkingModel(token) {
     return data;
   }
   return {
+    queueControl: (id, payload) =>
+      rpc("sepcs_queue_control", { p_id: id, p_payload: payload }),
     summary: () => rpc("sepcs_parking_summary"),
     async sessions() {
       const { data, error } = await db
@@ -73,6 +75,8 @@ export function parkingModel(token) {
         p_request_id: body.requestId,
         p_target_soc: body.targetSoc,
       }),
+    bindBoot: (id, boot, seq) =>
+      rpc("sepcs_bind_command_boot", { p_id: id, p_boot: boot, p_seq: seq }),
     claim: (id) => rpc("sepcs_claim_command", { p_id: id }),
     finish: (id, state) =>
       rpc("sepcs_finish_command", { p_id: id, p_state: state }),

@@ -68,3 +68,17 @@ console.log(
   "[WEB] Mở đúng CLIENT_ORIGIN đã cấu hình; localhost và 127.0.0.1 có cookie riêng.",
 );
 process.exitCode = failed ? 1 : 0;
+
+if (process.env.RECONCILE_ENABLED === "true")
+  check("Đối soát nền", () => {
+    if (!config.serviceKey)
+      throw Error(
+        "Cần SUPABASE_SERVICE_ROLE_KEY riêng trên máy chủ. Không đưa khóa lên Git.",
+      );
+  });
+console.log(
+  config.reconcileEnabled
+    ? "[ĐỐI SOÁT] Đã bật. Cần migration 008 và firmware protocol v3."
+    : "[ĐỐI SOÁT] Chưa bật. ACK/đóng phiên tự động chưa được lưu nền.",
+);
+process.exitCode = failed ? 1 : 0;

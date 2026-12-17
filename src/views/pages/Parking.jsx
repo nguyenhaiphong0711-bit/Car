@@ -1,3 +1,4 @@
+import { commandAckLabel } from "../services/sessionMetrics";
 import { useDeviceState } from "../hooks/useDeviceState";
 import { useParkingData } from "../hooks/useParkingData";
 import StationParking from "../components/StationParking";
@@ -5,6 +6,7 @@ import React, { useRef, useState } from "react";
 import { api } from "../services/api";
 import { useSession } from "../hooks/useSession";
 const statusLabel = {
+  ACK_RESOLVED: "Đã nhận phản hồi ESP",
   QUEUED: "Đang chờ gửi",
   SENDING: "Chưa xác định kết quả gửi",
   PUBLISHED: "Đã gửi tới broker",
@@ -29,7 +31,11 @@ export default function Parking() {
     setBusy(slotId);
     setError("");
     setNotice("");
-    const key = `sepcs-request:${session.user.id}:${action}:${slotId}`;
+    const context =
+      data?.sessions?.find((s) => s.slot_id === slotId && !s.ended_at)?.id ||
+      data?.sessions?.find((s) => s.slot_id === slotId)?.id ||
+      "initial";
+    const key = `sepcs-request:${session.user.id}:${context}:${action}:${slotId}`;
     try {
       let body;
       try {
@@ -115,7 +121,11 @@ export default function Parking() {
                   <td>
                     {c.payload.pillarState === "CHARGING" ? "Sạc" : "Dừng"}
                   </td>
-                  <td>{statusLabel[c.dispatch_state]}</td>
+                  <td>
+                    {statusLabel[c.dispatch_state]}
+                    <br />
+                    <small>{commandAckLabel(c)}</small>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -147,7 +157,12 @@ export default function Parking() {
                       ? new Date(s.ended_at).toLocaleString("vi-VN")
                       : "Đang mở"}
                   </td>
-                  <td>{s.target_soc}%</td>
+                  <td>
+                    {s.target_soc}%
+                    {s.end_reason === "VEHICLE_DEPARTED" && (
+                      <small> · Tự đóng khi xe rời ô</small>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

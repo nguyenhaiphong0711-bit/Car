@@ -95,3 +95,5 @@ Migration 005 cho phép để trống các số đo còn thiếu trong lịch s�
 Khi kiểm tra cả hệ thống, dùng [hướng dẫn kiểm thử tổng thể](docs/KIEM-THU-TONG-THE.md) để chuẩn bị cấu hình một lần và kiểm tra các luồng theo vai trò.
 
 Đăng nhập và đăng ký sử dụng JWT riêng của Node.js. Chạy `yarn auth:keys` để tạo khóa cho `.env` và đọc [hướng dẫn JWT](docs/XAC-THUC-JWT.md) trước khi chạy với database thật.
+
+ACK và tự đối soát phiên: [Hướng dẫn protocol v3](docs/DOI-SOAT-THIET-BI.md).

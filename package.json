@@ -21,7 +21,8 @@
     "auth:keys": "node scripts/auth-keys.js",
     "setup": "node scripts/setup.js",
     "doctor": "node scripts/doctor.js",
-    "db:bundle": "node scripts/database-bundle.js"
+    "db:bundle": "node scripts/database-bundle.js",
+    "firmware:sync": "node scripts/firmware-sync.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

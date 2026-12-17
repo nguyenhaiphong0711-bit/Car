@@ -1,3 +1,4 @@
+import { createControlService } from "../services/controlService.js";
 import { authOrigin } from "../middlewares/authOrigin.js";
 import { cameraPhotoModel } from "../models/cameraPhotoModel.js";
 import { users, setRole } from "../controllers/adminUserController.js";
@@ -45,6 +46,7 @@ export function routes(mqtt) {
       ok: true,
       databaseConfigured: !!(config.url && config.key),
       mqttConnected: mqtt.connected(),
+      reconciliationEnabled: config.reconcileEnabled,
     }),
   );
   r.get("/state", (_, res) => res.json(mqtt.state.snapshot()));
@@ -122,13 +124,14 @@ export function routes(mqtt) {
     validate(reviewCommandSchema),
     commands.review,
   );
+  const control = createControlService(mqtt);
   r.post("/control", authenticate, admin, async (req, res) => {
     const parsed = commandSchema
       .required()
       .validate(req.body, { convert: false });
     if (parsed.error)
       return res.status(400).json({ error: "Lệnh không hợp lệ" });
-    res.status(202).json(await mqtt.publish(parsed.value));
+    res.status(202).json(await control.execute(req.token, parsed.value));
   });
   r.get("/camera/photos", authenticate, admin, (_, res) =>
     res.json({ data: cameraPhotoModel.list() }),

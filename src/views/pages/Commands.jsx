@@ -1,3 +1,4 @@
+import { commandAckLabel } from "../services/sessionMetrics";
 import React, { useEffect, useState } from "react";
 import { api } from "../services/api";
 export default function Commands() {
@@ -63,9 +64,17 @@ export default function Commands() {
             {rows.map((c) => (
               <tr key={c.id}>
                 <td>{new Date(c.created_at).toLocaleString("vi-VN")}</td>
-                <td>{c.payload.slotId}</td>
-                <td>{c.payload.pillarState}</td>
-                <td>{c.dispatch_state}</td>
+                <td>{c.payload.slotId || "Toàn bãi"}</td>
+                <td>
+                  {c.payload.pillarState ||
+                    c.payload.action ||
+                    JSON.stringify(c.payload)}
+                </td>
+                <td>
+                  {c.dispatch_state}
+                  <br />
+                  <small>{commandAckLabel(c)}</small>
+                </td>
                 <td>
                   {["QUEUED", "SENDING", "UNKNOWN"].includes(
                     c.dispatch_state,

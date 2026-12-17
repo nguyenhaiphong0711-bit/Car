@@ -19,4 +19,8 @@ Tài khoản trong ảnh chỉ có menu người dùng. Nếu cần admin, cấp
 
 MQTT đang tắt trong cấu hình người dùng đã cung cấp. “Chờ kết nối” là đúng trạng thái. Cần broker, firmware và telemetry thật để kiểm tra end-to-end. Python Camera/Hub, model AI, email và LAN chưa được xác minh với phần cứng thật.
 
-Firmware chưa ACK theo từng commandId. Chưa có đo SOC thực tế, tự ngắt theo SOC, Web Push khi đã đóng web hoặc hiệu chuẩn ROI camera trong React. Một tiến trình Node và một bãi A01–A04 là phạm vi triển khai hiện tại.
+Đã bổ sung ACK protocol v3 và tự đối soát phiên, cần bật cấu hình và cập nhật firmware. Chưa có đo SOC thực tế, tự ngắt theo SOC, Web Push khi đã đóng web hoặc hiệu chuẩn ROI camera trong React. Một tiến trình Node và một bãi A01–A04 là phạm vi triển khai hiện tại.
+
+## Cập nhật đối soát protocol v3
+
+Các mục ACK, tự đóng phiên và số đo cá nhân đã có phần triển khai qua migration 008 và firmware protocol v3, thay cho giới hạn nêu trong bản rà soát trước. Cần bật đối soát nền, khóa server và nạp đồng bộ firmware; chưa xác minh mạch thật. Xem DOI-SOAT-THIET-BI.md. SOC thực tế, Web Push và hiệu chuẩn ROI trên React vẫn ngoài phần đã hoàn tất.

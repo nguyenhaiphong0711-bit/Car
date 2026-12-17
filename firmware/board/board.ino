@@ -30,6 +30,10 @@
  */
 
 #include <Arduino.h>
+#include <esp_system.h>
+#include <esp_random.h>
+#include <stdlib.h>
+#include "CommandProtocol.h"
 #include <esp_timer.h>
 #include "soc/gpio_reg.h"
 #include <WiFi.h>
@@ -41,6 +45,15 @@
 #include <PubSubClient.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
+
+SepcsCommandProtocol sepcsCommands;
+uint32_t sepcsDeviceSeq = 0;
+const char* sepcsHighestText() { static char text[24]; snprintf(text,sizeof(text),"%llu",(unsigned long long)sepcsCommands.highest); return text; }
+void ensureSepcsIdentity() {
+    if (sepcsCommands.boot[0]) return;
+    snprintf(sepcsCommands.boot, sizeof(sepcsCommands.boot), "%08lx%08lx%08lx%08lx",
+        (unsigned long)esp_random(), (unsigned long)esp_random(), (unsigned long)esp_random(), (unsigned long)esp_random());
+}
 
 // ==================== 1. CAU HINH WI-FI THUC TE (3 MANG TU DONG CHUYEN) ====================
 // Uu tien #1: Wi-Fi 2.4GHz tai nha ("", cung LAN 192.168.1.x voi PC & Camera EZVIZ!)
@@ -1095,6 +1108,8 @@ String buildStatusJson(bool compactForUdp = false) {
     String j;
     j.reserve(compactForUdp ? 1480 : 2200);
     j += "{\"board\":\"ESP32\",";
+    ensureSepcsIdentity();
+    j += "\"protocolVersion\":3,\"deviceBootId\":\"" + String(sepcsCommands.boot) + "\",\"deviceSeq\":" + String(++sepcsDeviceSeq) + ",\"lastCommandSeq\":" + String(sepcsHighestText()) + ",";
     if (!compactForUdp) {
         j += "\"profile\":\"ESP32_REAL_BOARD\",";
         j += "\"uptime_ms\":" + String(millis()) + ",";
@@ -1329,7 +1344,7 @@ void pushLanEventToPeers(const String& payload) {
 void applyControlJson(const String& body, bool alsoPublishMqtt = true);
 
 constexpr uint8_t SEPCS_ESPNOW_MAGIC[4] = {'S', 'P', 'E', 'N'};
-constexpr uint8_t SEPCS_ESPNOW_VER      = 2;
+constexpr uint8_t SEPCS_ESPNOW_VER      = 3;
 constexpr uint8_t SEPCS_MSG_STATUS      = 0x01; // Slave (ESP32) -> Master (ESP8266)
 constexpr uint8_t SEPCS_MSG_PING        = 0x02; // Master (ESP8266) -> Slave (ESP32)
 constexpr uint8_t SEPCS_MSG_CMD         = 0x03; // Master (ESP8266) -> Slave (ESP32): Lenh /control tu Web
@@ -1372,6 +1387,8 @@ struct __attribute__((packed)) SepcsEspNowStatus {
     uint8_t  msgType;      // SEPCS_MSG_STATUS
     uint8_t  wifiChannel;
     uint32_t seq;
+    char bootId[33];
+    uint64_t lastCommandSeq;
     uint8_t  priorityNum;  // 0..5
     uint8_t  fsmCode;      // 0=NORMAL, 1=WARNING, 2=TRIPPED, 3=FAULT, 4=STOPPED
     uint8_t  parkedCount;  // 0..4
@@ -1507,7 +1524,10 @@ void sendEspNowDisplayStatus(bool logVerbose) {
         esp_wifi_get_channel(&curCh, &secCh);
     }
     pkt.wifiChannel = curCh;
-    pkt.seq         = ++espNowSeq;
+    ensureSepcsIdentity();
+    pkt.seq = ++sepcsDeviceSeq;
+    memcpy(pkt.bootId,sepcsCommands.boot,33);
+    pkt.lastCommandSeq=sepcsCommands.highest;
 
     uint8_t pNum = 5;
     if (activePriorityLevel.length() >= 2 && activePriorityLevel[0] == 'P' && isDigit(activePriorityLevel[1])) {
@@ -1827,7 +1847,46 @@ int parseSlotIndexFromJson(const String& body) {
     return -1;
 }
 
+void sepcsPublishCommandAck(const String& id, uint64_t seq, const char* status) {
+    ensureSepcsIdentity();
+    char ack[201];
+    snprintf(ack, sizeof(ack), "{\"protocolVersion\":3,\"commandId\":\"%s\",\"deviceBootId\":\"%s\",\"commandSeq\":%llu,\"status\":\"%s\"}", id.c_str(), sepcsCommands.boot, (unsigned long long)seq, status);
+    #if ENABLE_EMQX_MQTT
+    if (mqtt.connected()) mqtt.publish((String(MQTT_PREFIX) + "/ack").c_str(), ack, false);
+    #endif
+    #if ENABLE_ESPNOW_DISPLAY
+    if (espNowReady && espNowPeerPaired) {
+        SepcsEspNowCmd frame = {};
+        memcpy(frame.magic, SEPCS_ESPNOW_MAGIC, 4); frame.ver=SEPCS_ESPNOW_VER; frame.msgType=0x04;
+        frame.jsonLen=(uint8_t)strlen(ack); memcpy(frame.jsonBody, ack, frame.jsonLen);
+        frame.checksum=calcSepcsEspNowChecksum(reinterpret_cast<const uint8_t*>(&frame), sizeof(frame)-1);
+        esp_now_send(espNowPeerMac, reinterpret_cast<uint8_t*>(&frame), sizeof(frame));
+        ensureEspNowPeerRegistered(ESPNOW_BROADCAST_MAC);
+        esp_now_send(ESPNOW_BROADCAST_MAC, reinterpret_cast<uint8_t*>(&frame), sizeof(frame));
+    }
+    #endif
+}
+bool sepcsBeforeCommand(const String& body) {
+    String id, target;
+    const bool queryOnly=parseJsonStringField(body,"ackRequest",id);
+    if (!queryOnly && !parseJsonStringField(body, "commandId", id)) return true;
+    ensureSepcsIdentity(); parseJsonStringField(body, "targetBootId", target);
+    int pos=findJsonValueStart(body, "commandSeq");
+    uint64_t seq=pos>=0?strtoull(body.c_str()+pos, nullptr, 10):0;
+    auto result=sepcsCommands.check(id.c_str(), target.c_str(), seq);
+    if (result==SepcsCommandProtocol::NEW_COMMAND) return !queryOnly;
+    if (result!=SepcsCommandProtocol::INVALID_COMMAND) sepcsPublishCommandAck(id,seq,
+        result==SepcsCommandProtocol::DUPLICATE?"PROCESSED":result==SepcsCommandProtocol::BOOT_MISMATCH?"BOOT_MISMATCH":"STALE_COMMAND");
+    return false;
+}
+void sepcsAfterCommand(const String& body) {
+    String id; if (!parseJsonStringField(body, "commandId", id)) return;
+    int pos=findJsonValueStart(body, "commandSeq"); uint64_t seq=pos>=0?strtoull(body.c_str()+pos,nullptr,10):0;
+    sepcsCommands.remember(id.c_str(),seq); sepcsPublishCommandAck(id,seq,"PROCESSED");
+}
+
 void applyControlJson(const String& body, bool alsoPublishMqtt) {
+    if (!sepcsBeforeCommand(body)) return;
     updateResetSafetyTimer();
 
     #if ENABLE_LAN_EDGE_SYNC
@@ -2035,6 +2094,7 @@ void applyControlJson(const String& body, bool alsoPublishMqtt) {
     } else {
         lastEventSig = computeEventSignature();
     }
+    sepcsAfterCommand(body);
 }
 
 #if ENABLE_LAN_EDGE_SYNC

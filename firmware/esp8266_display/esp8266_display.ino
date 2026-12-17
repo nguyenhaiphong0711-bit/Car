@@ -32,6 +32,7 @@
  */
 
 #include <Arduino.h>
+#include <stddef.h>
 #include <ESP8266WiFi.h>
 #include <WiFiClientSecureBearSSL.h>
 #include <PubSubClient.h>
@@ -88,7 +89,7 @@ constexpr uint32_t CONNECTED_BANNER_MS   = 2000UL; // Sau 100% hien "KET NOI THA
 
 // ==================== 3. GIAO THUC ESP-NOW v2 (DONG BO 100% VOI ESP32 SLAVE board.ino) ====================
 constexpr uint8_t SEPCS_ESPNOW_MAGIC[4] = {'S', 'P', 'E', 'N'};
-constexpr uint8_t SEPCS_ESPNOW_VER      = 2;
+constexpr uint8_t SEPCS_ESPNOW_VER      = 3;
 constexpr uint8_t SEPCS_MSG_STATUS      = 0x01; // Slave (ESP32) -> Master (ESP8266)
 constexpr uint8_t SEPCS_MSG_PING        = 0x02; // Master (ESP8266) -> Slave (ESP32)
 constexpr uint8_t SEPCS_MSG_CMD         = 0x03; // Master (ESP8266) -> Slave (ESP32): Lenh /control tu Web
@@ -131,6 +132,8 @@ struct __attribute__((packed)) SepcsEspNowStatus {
     uint8_t  msgType;      // SEPCS_MSG_STATUS
     uint8_t  wifiChannel;
     uint32_t seq;
+    char bootId[33];
+    uint64_t lastCommandSeq;
     uint8_t  priorityNum;  // 0..5
     uint8_t  fsmCode;      // 0=NORMAL, 1=WARNING, 2=TRIPPED, 3=FAULT, 4=STOPPED
     uint8_t  parkedCount;  // 0..4
@@ -271,7 +274,7 @@ uint32_t           mqttPubCount    = 0;
 uint32_t           mqttPubFailCount = 0;
 int                lastPubBytes    = 0;
 bool               unicastPeerVerified = false;
-static char        mqttPubBuf[2048];
+static char        mqttPubBuf[2560];
 unsigned long      lastValidRxMs   = 0;
 unsigned long      loading100UntilMs      = 0;
 unsigned long      connectedBannerUntilMs = 0;
@@ -309,8 +312,24 @@ void onEspNowDataSent(uint8_t* macAddr, uint8_t sendStatus) {
     }
 }
 
+char sepcsAckQueue[4][201] = {};
+volatile uint8_t sepcsAckHead=0,sepcsAckTail=0,sepcsAckCount=0;
+void publishSepcsQueuedAck() {
+    if(!sepcsAckCount||!mqtt.connected())return;
+    if(mqtt.publish((String(MQTT_PREFIX)+"/ack").c_str(),sepcsAckQueue[sepcsAckHead],false)){
+        noInterrupts();sepcsAckHead=(sepcsAckHead+1)%4;sepcsAckCount--;interrupts();
+    }
+}
 void onEspNowDataRecv(uint8_t* macAddr, uint8_t* incomingData, uint8_t len) {
     if (!macAddr || !incomingData) return;
+    if(len==sizeof(SepcsEspNowCmd) && !memcmp(incomingData,SEPCS_ESPNOW_MAGIC,4) && incomingData[4]==SEPCS_ESPNOW_VER && incomingData[5]==0x04){
+        if(!espNowLocked || memcmp(macAddr,esp32PeerMac,6) || sepcsAckCount>=4)return;
+        if(incomingData[len-1]!=calcSepcsEspNowChecksum(incomingData,len-1))return;
+        SepcsEspNowCmd ack;memcpy(&ack,incomingData,sizeof(ack));if(!ack.jsonLen||ack.jsonLen>200)return;
+        memcpy(sepcsAckQueue[sepcsAckTail],ack.jsonBody,ack.jsonLen);sepcsAckQueue[sepcsAckTail][ack.jsonLen]=0;
+        sepcsAckTail=(sepcsAckTail+1)%4;sepcsAckCount++;return;
+    }
+
     if (len != sizeof(SepcsEspNowStatus)) {
         rxBadCount++;
         return;
@@ -324,6 +343,7 @@ void onEspNowDataRecv(uint8_t* macAddr, uint8_t* incomingData, uint8_t len) {
         return;
     }
 
+    if(incomingData[offsetof(SepcsEspNowStatus,bootId)+32]!=0)return;
     memcpy(&rxStagingPkt, incomingData, sizeof(SepcsEspNowStatus));
     memcpy(rxStagingMac, macAddr, 6);
     rxPacketPending = true;
@@ -606,7 +626,7 @@ static void sendEspNowPing(bool toSlaveOnly) {
 
 static bool forwardControlCmdToSlave(const uint8_t* payload, unsigned int length) {
     if (!espNowReady || !payload || length == 0) return false;
-    if (length > 200) length = 200;
+    if (length > 200) { Serial.println("[MASTER] Control frame too large; refusing truncated JSON."); return false; }
 
     SepcsEspNowCmd cmd = {};
     memcpy(cmd.magic, SEPCS_ESPNOW_MAGIC, 4);
@@ -766,6 +786,7 @@ static void publishMasterStatusToWeb(bool forceLog) {
     formatDisplayInfo(dispInfo, sizeof(dispInfo));
 
     app("{\"board\":\"ESP32-SLAVE+ESP8266-MASTER\",\"profile\":\"ESP32_REAL_BOARD\",");
+    app("\"protocolVersion\":3,\"deviceBootId\":\"%s\",\"deviceSeq\":%lu,\"lastCommandSeq\":%llu,",st.bootId,(unsigned long)st.seq,(unsigned long long)st.lastCommandSeq);
     app("\"uptime_ms\":%lu,\"localIp\":\"%s\",\"masterIp\":\"%s\",\"masterMac\":\"%s\",",
         (unsigned long)millis(), slaveIp, WiFi.localIP().toString().c_str(), WiFi.macAddress().c_str());
     app("\"masterChannel\":%u,\"masterDisplay\":\"%s\",\"masterPins\":\"%s\",",
@@ -1417,7 +1438,7 @@ void setup() {
     mqttNet.setInsecure();
     mqttNet.setBufferSizes(2048, 2048);
     mqtt.setServer(MQTT_HOST, MQTT_PORT);
-    mqtt.setBufferSize(2048);
+    mqtt.setBufferSize(3072);
     mqtt.setKeepAlive(30);
     mqtt.setSocketTimeout(5);
     mqtt.setCallback(onMqttMessage);
@@ -1439,6 +1460,7 @@ void loop() {
     ensureMasterWifiAndMqtt();
     if (mqtt.connected()) {
         mqtt.loop();
+        publishSepcsQueuedAck();
     }
 
     // 1. Xu ly goi ESP-NOW tu ESP32 Slave

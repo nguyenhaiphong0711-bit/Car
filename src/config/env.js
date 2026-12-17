@@ -18,6 +18,7 @@ export const config = {
   url: process.env.SUPABASE_URL,
   key: process.env.SUPABASE_KEY,
   serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  reconcileEnabled: process.env.RECONCILE_ENABLED === "true" && !!process.env.SUPABASE_SERVICE_ROLE_KEY,
   mqttEnabled: process.env.MQTT_ENABLED === "true",
   mqttHost: process.env.MQTT_HOST || process.env.EMQX_HOST,
   mqttPort: Number(process.env.MQTT_PORT || process.env.EMQX_PORT || 8883),

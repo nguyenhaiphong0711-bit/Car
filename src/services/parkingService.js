@@ -87,14 +87,21 @@ export function createParkingService(mqtt, makeModel = parkingModel) {
           )
             fail(409, "Mã yêu cầu đã được dùng cho một thao tác khác");
           // Replays report the durable command state. They never publish again.
-          return previous.result.commandId
-            ? {
-                ...previous.result,
-                status: (await model.command(previous.result.commandId))
-                  .dispatch_state,
-                replayed: true,
-              }
-            : { ...previous.result, replayed: true };
+          if (previous.result.commandId) {
+            const current = await model.command(previous.result.commandId);
+            return {
+              ...previous.result,
+              status: current.ack_status
+                ? "ACK_RESOLVED"
+                : current.dispatch_state,
+              ackStatus: current.ack_status,
+              replayed: true,
+              message: current.ack_status
+                ? "ESP đã phản hồi lệnh cũ. Kiểm tra trạng thái thiết bị trước khi gửi thao tác mới."
+                : undefined,
+            };
+          }
+          return { ...previous.result, replayed: true };
         }
         const device = mqtt.state.snapshot();
         try {
@@ -136,7 +143,20 @@ export function createParkingService(mqtt, makeModel = parkingModel) {
             status: (await model.command(result.commandId)).dispatch_state,
           };
         try {
-          await mqtt.publish(command.payload, command.id);
+          const envelope = mqtt.prepare
+            ? mqtt.prepare(
+                command.payload,
+                command.id,
+                device.payload?.deviceBootId,
+              )
+            : command.payload;
+          if (envelope.targetBootId && model.bindBoot)
+            await model.bindBoot(
+              command.id,
+              envelope.targetBootId,
+              envelope.commandSeq,
+            );
+          await mqtt.publish(envelope, command.id);
         } catch {
           await model.finish(command.id, "UNKNOWN");
           return {

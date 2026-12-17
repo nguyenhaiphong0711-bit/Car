@@ -4,7 +4,7 @@ Chuẩn bị một lần trước khi kiểm tra với dữ liệu và thiết b
 
 1. Cài Node.js 22 trở lên, Yarn 1.22.22 và chạy `yarn install --frozen-lockfile` ở thư mục gốc.
 2. Chạy `yarn auth:keys`, chép các khóa vào `.env` riêng, điền cấu hình Supabase và MQTT hiện có. Node và Python cũng đọc file `cloud_hub/.env.local` cũ nếu bạn giữ lại.
-3. Chạy `yarn setup`, rồi chạy toàn bộ `database/INSTALL.sql` trong Supabase SQL Editor. File đã gồm schema gốc và migration 001 đến 007. `yarn doctor` kiểm tra cấu hình cục bộ nhưng không tự áp dụng migration lên database.
+3. Chạy `yarn setup`, rồi chạy toàn bộ `database/INSTALL.sql` trong Supabase SQL Editor. File đã gồm schema gốc và migration 001 đến 008. `yarn doctor` kiểm tra cấu hình cục bộ nhưng không tự áp dụng migration lên database.
 4. Trong Supabase Authentication, đặt Site URL bằng CLIENT_ORIGIN và thêm `CLIENT_ORIGIN/auth/callback` vào Redirect URLs.
 5. Dùng tài khoản admin đã có. Nếu database mới chưa có admin, sau khi đăng ký tài khoản hãy dùng SQL Editor để gán role admin cho đúng hồ sơ của bạn. Ứng dụng không tự cấp admin cho tài khoản đăng ký mới.
 6. Chép model Camera từ gói gốc vào `camera_vision/models` và cấu hình camera theo mô hình đang dùng.
@@ -55,3 +55,5 @@ yarn build
 Kiểm thử trình duyệt cần Chromium. Dùng `yarn playwright install chromium --only-shell` hoặc biến PLAYWRIGHT_CHROMIUM_EXECUTABLE tới trình duyệt có sẵn.
 
 Để kiểm tra bản production, chạy `yarn build` rồi `yarn start`. Địa chỉ mặc định vẫn là cổng 3001. Các kiểm thử tự động có dùng provider/API giả lập và PostgreSQL cục bộ, vì vậy phần email, MQTT, camera và Supabase trực tuyến cần được đối chiếu với môi trường thật.
+
+Đã có protocol v3 cho ACK và đối soát tự động. Xem [DOI-SOAT-THIET-BI.md](DOI-SOAT-THIET-BI.md) để bật tính năng; bản firmware cũ và cấu hình chưa bật vẫn dùng luồng kiểm tra thủ công.

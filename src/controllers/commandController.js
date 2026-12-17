@@ -1,3 +1,4 @@
+import { commandMatches } from "../services/commandMatch.js";
 import { commandModel } from "../models/commandModel.js";
 export function commandController(mqtt) {
   return {
@@ -11,17 +12,11 @@ export function commandController(mqtt) {
           .status(404)
           .json({ error: "Không tìm thấy lệnh trong danh sách gần nhất" });
       const device = mqtt.state.snapshot();
-      const slot = device.payload?.slots.find(
-        (s) => s.id === command.payload.slotId,
-      );
-      if (!device.online || !slot)
+      if (!device.online)
         return res
           .status(409)
           .json({ error: "Cần dữ liệu thiết bị trực tuyến để đối chiếu" });
-      const matches =
-        command.payload.pillarState === "STOP"
-          ? slot.chargePower === 0
-          : slot.status === "CHARGING" && slot.chargePower > 0;
+      const matches = commandMatches(command.payload, device.payload);
       if (!matches)
         return res.status(409).json({
           error: "Trạng thái thiết bị chưa khớp yêu cầu. Không đóng lệnh này.",

@@ -13,7 +13,7 @@ yarn doctor
 
 ## Cài database trong một lần
 
-Dùng quyền quản trị dự án Supabase, mở SQL Editor và chạy **toàn bộ** `database/INSTALL.sql`. File gồm schema gốc, bảng hồ sơ và migration 001 đến 007, trong một transaction. Có thể chạy lại; dữ liệu hiện có và vai trò tài khoản không bị đặt lại. Kiểm thử tự động kiểm tra tính chất này trên PostgreSQL cục bộ. Chưa xác minh trên database trực tuyến của bạn.
+Dùng quyền quản trị dự án Supabase, mở SQL Editor và chạy **toàn bộ** `database/INSTALL.sql`. File gồm schema gốc, bảng hồ sơ và migration 001 đến 008, trong một transaction. Có thể chạy lại; dữ liệu hiện có và vai trò tài khoản không bị đặt lại. Kiểm thử tự động kiểm tra tính chất này trên PostgreSQL cục bộ. Chưa xác minh trên database trực tuyến của bạn.
 
 Trên PowerShell có thể sao chép file vào clipboard:
 
@@ -59,4 +59,6 @@ Cần model AI, cấu hình camera và thiết bị thật để xác minh phầ
 
 ## Giới hạn hiện tại
 
-Chỉ hỗ trợ một bãi A01–A04 và một tiến trình Node gửi lệnh. PUBLISHED là broker đã nhận lệnh; firmware chưa có ACK theo commandId, nên phải đối chiếu telemetry. Không coi phần trăm PWM là công suất W hoặc điện năng kWh. Mục tiêu pin chỉ lưu hồ sơ, chưa tự ngắt theo SOC thực tế. Push khi đã đóng web và hiệu chuẩn ROI trực tiếp trong React chưa được triển khai.
+Chỉ hỗ trợ một bãi A01–A04 và một tiến trình Node gửi lệnh. PUBLISHED là broker đã nhận lệnh; ACK protocol v3 xác nhận ESP đã xử lý commandId, còn kết quả đầu ra phải đối chiếu telemetry. Không coi phần trăm PWM là công suất W hoặc điện năng kWh. Mục tiêu pin chỉ lưu hồ sơ, chưa tự ngắt theo SOC thực tế. Push khi đã đóng web và hiệu chuẩn ROI trực tiếp trong React chưa được triển khai.
+
+Đã có protocol v3 cho ACK và đối soát tự động. Xem [DOI-SOAT-THIET-BI.md](DOI-SOAT-THIET-BI.md) để bật tính năng; bản firmware cũ và cấu hình chưa bật vẫn dùng luồng kiểm tra thủ công.

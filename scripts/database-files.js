@@ -8,4 +8,5 @@ export const databaseFiles = [
   "005_measured_sessions.sql",
   "006_node_jwt_sessions.sql",
   "007_private_history_reads.sql",
+  "008_device_reconciliation.sql",
 ].map((name) => (name.includes("/") ? name : "database/migrations/" + name));

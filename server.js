@@ -1,3 +1,4 @@
+import { createReconciliationService } from "./src/services/reconciliationService.js";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { createApp } from "./src/app.js";
@@ -14,6 +15,10 @@ const vite = development
     })
   : null;
 const mqtt = createMqttService();
+const reconciliation = createReconciliationService({
+  requestAck: (command) => mqtt.requestAck(command),
+});
+mqtt.attachReconciliation(reconciliation);
 server.on("request", createApp(mqtt, { frontend: vite?.middlewares }));
 const io = new Server(server, { cors: { origin: config.origin } });
 io.on("connection", (socket) =>
@@ -30,6 +35,7 @@ for (const signal of ["SIGINT", "SIGTERM"])
   process.once(signal, async () => {
     if (closing) return;
     closing = true;
+    reconciliation.stop();
     await mqtt.stop();
     await vite?.close();
     io.close();

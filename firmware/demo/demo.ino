@@ -24,6 +24,10 @@
  */
 
 #include <Arduino.h>
+#include <esp_system.h>
+#include <esp_random.h>
+#include <stdlib.h>
+#include "CommandProtocol.h"
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
@@ -31,6 +35,15 @@
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <ESP32Servo.h>
+
+SepcsCommandProtocol sepcsCommands;
+uint32_t sepcsDeviceSeq = 0;
+const char* sepcsHighestText() { static char text[24]; snprintf(text,sizeof(text),"%llu",(unsigned long long)sepcsCommands.highest); return text; }
+void ensureSepcsIdentity() {
+    if (sepcsCommands.boot[0]) return;
+    snprintf(sepcsCommands.boot, sizeof(sepcsCommands.boot), "%08lx%08lx%08lx%08lx",
+        (unsigned long)esp_random(), (unsigned long)esp_random(), (unsigned long)esp_random(), (unsigned long)esp_random());
+}
 
 // ==================== 1. CAU HINH WI-FI (WOKWI) ====================
 const char* WIFI_SSID = "Wokwi-GUEST";
@@ -504,6 +517,8 @@ String buildStatusJson() {
     String j;
     j.reserve(1900);
     j += "{\"board\":\"ESP32\",";
+    ensureSepcsIdentity();
+    j += "\"protocolVersion\":3,\"deviceBootId\":\"" + String(sepcsCommands.boot) + "\",\"deviceSeq\":" + String(++sepcsDeviceSeq) + ",\"lastCommandSeq\":" + String(sepcsHighestText()) + ",";
     j += "\"profile\":\"WOKWI_DEMO\",";
     j += "\"uptime_ms\":" + String(millis()) + ",";
     j += "\"adc_max\":" + String(GAS_ADC_MAX) + ",";
@@ -768,7 +783,35 @@ int parseSlotIndexFromJson(const String& body) {
     return -1;
 }
 
+void sepcsPublishCommandAck(const String& id, uint64_t seq, const char* status) {
+    ensureSepcsIdentity();
+    char ack[201];
+    snprintf(ack, sizeof(ack), "{\"protocolVersion\":3,\"commandId\":\"%s\",\"deviceBootId\":\"%s\",\"commandSeq\":%llu,\"status\":\"%s\"}", id.c_str(), sepcsCommands.boot, (unsigned long long)seq, status);
+    #if ENABLE_EMQX_MQTT
+    if (mqtt.connected()) mqtt.publish((String(MQTT_PREFIX) + "/ack").c_str(), ack, false);
+    #endif
+}
+bool sepcsBeforeCommand(const String& body) {
+    String id, target;
+    const bool queryOnly=parseJsonStringField(body,"ackRequest",id);
+    if (!queryOnly && !parseJsonStringField(body, "commandId", id)) return true;
+    ensureSepcsIdentity(); parseJsonStringField(body, "targetBootId", target);
+    int pos=findJsonValueStart(body, "commandSeq");
+    uint64_t seq=pos>=0?strtoull(body.c_str()+pos, nullptr, 10):0;
+    auto result=sepcsCommands.check(id.c_str(), target.c_str(), seq);
+    if (result==SepcsCommandProtocol::NEW_COMMAND) return !queryOnly;
+    if (result!=SepcsCommandProtocol::INVALID_COMMAND) sepcsPublishCommandAck(id,seq,
+        result==SepcsCommandProtocol::DUPLICATE?"PROCESSED":result==SepcsCommandProtocol::BOOT_MISMATCH?"BOOT_MISMATCH":"STALE_COMMAND");
+    return false;
+}
+void sepcsAfterCommand(const String& body) {
+    String id; if (!parseJsonStringField(body, "commandId", id)) return;
+    int pos=findJsonValueStart(body, "commandSeq"); uint64_t seq=pos>=0?strtoull(body.c_str()+pos,nullptr,10):0;
+    sepcsCommands.remember(id.c_str(),seq); sepcsPublishCommandAck(id,seq,"PROCESSED");
+}
+
 void applyControlJson(const String& body) {
+    if (!sepcsBeforeCommand(body)) return;
     updateResetSafetyTimer();
 
     // 1. Lenh PCCC khan cap (P0) / Reset -> Arm (P1)
@@ -936,6 +979,7 @@ void applyControlJson(const String& body) {
 
     applyOutputs();
     publishStatusNow();
+    sepcsAfterCommand(body);
 }
 
 #if ENABLE_EMQX_MQTT
@@ -1459,7 +1503,7 @@ void setup() {
     #if ENABLE_EMQX_MQTT
         mqttNet.setInsecure();
         mqtt.setServer(MQTT_HOST, MQTT_PORT);
-        mqtt.setBufferSize(2048);
+        mqtt.setBufferSize(2560);
         mqtt.setKeepAlive(30);
         mqtt.setSocketTimeout(5);
         mqtt.setCallback(onMqttMessage);

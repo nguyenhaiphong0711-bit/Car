@@ -1123,3 +1123,37 @@ test("stale telemetry cannot leave parking actions enabled", async ({
   ).toBeDisabled();
   await expect(page.locator("#pk-free")).toHaveText("—/4");
 });
+
+test("personal history shows observed measurements and automatic closure", async ({
+  page,
+}) => {
+  await setup(page);
+  const row = {
+    id: "11111111-2222-4222-8222-111111111111",
+    slot_id: "A01",
+    requested_at: "2026-12-16T12:00:00Z",
+    ended_at: "2026-12-16T12:05:00Z",
+    target_soc: 80,
+    energy_kwh: 0.25,
+    energy_valid: true,
+    max_temp_c: 44,
+    charging_started_at: "2026-12-16T12:01:00Z",
+    charging_seconds: 12,
+    measurement_complete: false,
+    end_reason: "VEHICLE_DEPARTED",
+  };
+  await page.route("**/api/parking/bootstrap", (r) =>
+    r.fulfill({ json: { slots: [], commands: [], sessions: [row] } }),
+  );
+  await login(page);
+  await page
+    .getByRole("link", { name: "Lịch sử", exact: true })
+    .first()
+    .click();
+  await expect(page.locator("#uh-table-body")).toContainText("0.250 kWh");
+  await expect(page.locator("#uh-table-body")).toContainText("44.0 °C");
+  await expect(page.locator("#uh-table-body")).toContainText(
+    "Tự đóng: xe đã rời ô",
+  );
+  await expect(page.locator("#uh-table-body")).toContainText("Có gián đoạn");
+});
